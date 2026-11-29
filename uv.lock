@@ -210,6 +210,7 @@ dependencies = [
     { name = "python-dotenv" },
     { name = "redis" },
     { name = "requests" },
+    { name = "stripe" },
     { name = "structlog" },
     { name = "structlog-gcp" },
 ]
@@ -242,6 +243,7 @@ requires-dist = [
     { name = "python-dotenv", specifier = "==1.2.4" },
     { name = "redis", specifier = "==8.2.0" },
     { name = "requests", specifier = "==2.34.2" },
+    { name = "stripe", specifier = ">=12,<14" },
     { name = "structlog", specifier = "~=26.1" },
     { name = "structlog-gcp", specifier = "~=0.5" },
 ]
@@ -935,6 +937,19 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/5d/6d/b2ea989d03a54cac765568efc8e2722e95c41e64e9db6d530b4daded0af5/sqlalchemy-2.1.9-cp315-cp315t-musllinux_1_2_x86_64.whl", hash = "sha256:31b560adf8163528d6400ddb41ad5437315dae024fdb164e2a9fc19f5291f74f", size = 4808125, upload-time = "2026-11-16T21:22:39.541Z" },
     { url = "https://files.pythonhosted.org/packages/16/9e/b86c9b7e02bb3142d6bf464262b3cf617522561515cebae298be35bd6f97/sqlalchemy-2.1.9-cp315-cp315t-win_amd64.whl", hash = "sha256:65b8257c62c6151f8c5f03680fe6e470153a94c92196e9e5d00be3f1510edae3", size = 2521333, upload-time = "2026-11-16T21:19:57.177Z" },
     { url = "https://files.pythonhosted.org/packages/7a/ee/9926603a1f7e88b41bc0d1e068e889fc84981553fb4e6037426d6b174da3/sqlalchemy-2.1.9-py3-none-any.whl", hash = "sha256:449fed5c2caa3b278cc57499d09db001fb3f28dc7f18affc48142aee4dcc0cdf", size = 2071860, upload-time = "2026-11-16T21:16:28.413Z" },
+]
+
+[[package]]
+name = "stripe"
+version = "13.2.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "requests" },
+    { name = "typing-extensions" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/29/08/2012beeec5acb9cf4fe02ae375a50b27f31acee57ecc49b4ca56fd271c2a/stripe-13.2.1.tar.gz", hash = "sha256:cb1035fdda7e56ba87b4eccb913c20ac2d3ace98689a8159fa523c7c022e03fd", size = 1243751, upload-time = "2026-10-27T00:20:35.446Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/75/4f/b31e867aef64d696dcb7e5d72aa720ba3133acd2c3738b7b6abec1e1961b/stripe-13.2.1-py3-none-any.whl", hash = "sha256:8f66d82a346603e4b81180c8d9fabf26c4deabb25bc110b85908de23d0e2af3c", size = 1848745, upload-time = "2026-10-27T00:20:33.433Z" },
 ]
 
 [[package]]
