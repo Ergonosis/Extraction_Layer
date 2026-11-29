@@ -14,7 +14,7 @@ from src.api.rate_limit import strict_mutation_limit
 
 # todo: use structured gcp log
 # todo: verify return type
-# todo: prevent uploads by different users from overwriting each other. Each CSV type currently shares one GCS path that the Unification pipeline reads.
+# todo: add manual trigger after successful upload: unification + auditing layer
 
 bp = Blueprint('upload', __name__)
 logger = logging.getLogger(__name__)
@@ -29,6 +29,8 @@ _CSV_TYPES = {
         {'holding_id', 'account_id', 'security_name', 'quantity', 'market_value', 'as_of_date'},
     ),
 }
+""" To simplify logic before delivery, each CSV type currently shares one GCS path (that the Unification pipeline reads)."""
+
 _MAX_REQUEST_BYTES = 10 * 1024 * 1024
 _GCS_TIMEOUT_SECONDS = 15
 
