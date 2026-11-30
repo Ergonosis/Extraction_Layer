@@ -40,7 +40,7 @@ It does **not** hit Portal DB or webhooks by itself — use that next for end-to
 
 ## Portal + webhooks
 
-1. Run migrations (`004_billing_schema`, `005_billing_hardening`) on local Postgres
+1. Run migrations (`004_billing_schema`) on local Postgres
 2. Start the API + portal SPA
 3. Forward events:
 
