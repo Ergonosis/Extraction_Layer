@@ -56,6 +56,8 @@ def upgrade():
             pm_last4 VARCHAR(4),
             pm_exp_month INTEGER,
             pm_exp_year INTEGER,
+            last_dunning_email_at TIMESTAMP WITH TIME ZONE,
+            last_dunning_email_kind VARCHAR(64),
             created_at TIMESTAMP WITH TIME ZONE NOT NULL,
             updated_at TIMESTAMP WITH TIME ZONE NOT NULL,
             CONSTRAINT uq_organization_billing_organization_id UNIQUE (organization_id),
@@ -81,8 +83,15 @@ def upgrade():
             quantity INTEGER NOT NULL,
             idempotency_key VARCHAR(255) NOT NULL,
             stripe_meter_event_id VARCHAR(255),
+            stripe_send_status VARCHAR(16) NOT NULL DEFAULT 'pending',
+            stripe_send_attempts INTEGER NOT NULL DEFAULT 0,
+            last_send_error TEXT,
+            next_attempt_at TIMESTAMP WITH TIME ZONE,
             created_at TIMESTAMP WITH TIME ZONE NOT NULL,
-            CONSTRAINT uq_billing_usage_ledger_idempotency_key UNIQUE (idempotency_key)
+            CONSTRAINT uq_billing_usage_ledger_idempotency_key UNIQUE (idempotency_key),
+            CONSTRAINT ck_billing_usage_ledger_stripe_send_status CHECK (
+                stripe_send_status IN ('pending', 'sent', 'failed')
+            )
         )
         """
     )
@@ -91,6 +100,10 @@ def upgrade():
     )
     op.execute(
         'CREATE INDEX IF NOT EXISTS ix_billing_usage_ledger_org_meter ON billing_usage_ledger (organization_id, meter)'
+    )
+    op.execute(
+        'CREATE INDEX IF NOT EXISTS ix_billing_usage_ledger_outbox '
+        'ON billing_usage_ledger (stripe_send_status, next_attempt_at)'
     )
 
     op.execute(
@@ -124,6 +137,7 @@ def downgrade():
     op.execute('DROP INDEX IF EXISTS ix_billing_admin_events_organization_id')
     op.execute('DROP TABLE IF EXISTS billing_admin_events')
     op.execute('DROP TABLE IF EXISTS stripe_webhook_events')
+    op.execute('DROP INDEX IF EXISTS ix_billing_usage_ledger_outbox')
     op.execute('DROP INDEX IF EXISTS ix_billing_usage_ledger_org_meter')
     op.execute('DROP INDEX IF EXISTS ix_billing_usage_ledger_organization_id')
     op.execute('DROP TABLE IF EXISTS billing_usage_ledger')
