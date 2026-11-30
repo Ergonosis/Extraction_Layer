@@ -20,7 +20,7 @@ dependencies = [
     "python-dotenv==1.2.4",
     "redis==8.1.0",
     "requests==2.34.2",
-    "stripe>=12,<14",
+    "stripe>=17,<18",
 ]
 
 [dependency-groups]
