@@ -121,11 +121,13 @@ def create_app(config_class=Config):
     from src.api.integrations import bp as integrations_bp
     from src.api.msgraph_bp import bp as msgraph_bp
     from src.api.plaid_bp import bp as plaid_bp
+    from src.api.upload import bp as upload_bp
 
     app.register_blueprint(auth_bp, url_prefix='/api/auth')
     app.register_blueprint(integrations_bp, url_prefix='/api/integrations')
     app.register_blueprint(plaid_bp, url_prefix='/api/plaid')
     app.register_blueprint(msgraph_bp, url_prefix='/api/msgraph')
+    app.register_blueprint(upload_bp, url_prefix='/api/upload')
     app.register_blueprint(billing_bp, url_prefix='/api/billing')
     app.register_blueprint(admin_billing_bp, url_prefix='/api/admin/billing')
 

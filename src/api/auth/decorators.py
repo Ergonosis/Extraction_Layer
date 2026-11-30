@@ -2,16 +2,17 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from functools import wraps
 
-from flask import jsonify, session
+from flask import Response, jsonify, session
 
 from src.api.auth.session_utils import destroy_session
 from src.api.extensions import db
 from src.api.models import User
 
 
-def login_required(view):
+def login_required[**P, R](view: Callable[P, R]) -> Callable[P, R | tuple[Response, int]]:
     """Require session user_id + organization_id that match a real user row."""
 
     @wraps(view)

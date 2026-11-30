@@ -16,3 +16,5 @@ coverage.xml
 
 .firebase/
 firebase-debug.log*
+
+*__ignore__*
