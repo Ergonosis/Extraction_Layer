@@ -24,7 +24,7 @@ dependencies = [
     "requests==2.34.2",
     "structlog~=26.1",
     "structlog-gcp~=0.5",
-    "stripe>=12,<14",
+    "stripe~=17.1",
 ]
 
 [dependency-groups]
