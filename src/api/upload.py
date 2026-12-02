@@ -3,45 +3,77 @@
 import csv
 import io
 import json
-import logging
+from dataclasses import dataclass
 from datetime import UTC, datetime
+from enum import Enum
+from typing import Any
 
+import structlog
 from flask import Blueprint, jsonify, request, session
 from google.cloud import storage
 
 from src.api.auth.decorators import login_required
 from src.api.rate_limit import strict_mutation_limit
 from src.env import env_config
+from src.log_events import LogEvent
+from src.logger import logger
 
 # todo: use structured gcp log
-# todo: verify return type
 # todo: add manual trigger after successful upload: unification + auditing layer
 # todo: error notification format @damir
 
 bp = Blueprint('upload', __name__)
-logger = logging.getLogger(__name__)
+
 
 _GCS_BUCKET = 'ergonosis-data'
-_CSV_TYPES = {
-    'crm': ('crm/latest.csv', {'id', 'name'}),
-    'bd-txn': ('bd/transactions.csv', {'transaction_id', 'account_id', 'amount', 'date'}),
-    'bd-accts': ('bd/accounts.csv', {'account_id', 'account_name', 'account_type', 'relationship_id'}),
-    'bd-hold': (
-        'bd/holdings.csv',
-        {'holding_id', 'account_id', 'security_name', 'quantity', 'market_value', 'as_of_date'},
-    ),
-}
-""" To simplify logic before delivery, each CSV type currently shares one GCS path (that the Unification pipeline reads)."""
-
 _GCS_TIMEOUT_SECONDS = 15
 
 
-class UploadError(ValueError):
-    """CSV validation error safe to return to the uploader."""
+@dataclass
+class _CsvSpec:
+    blob_path: str
+    required_headers: set[str]
 
 
-def _validate_csv(content: bytes, required_headers: set[str]) -> int:
-    """Validate the CSV and return its nonblank data row count."""
+_CSV_TYPES: dict[str, _CsvSpec] = {
+    'crm': _CsvSpec(blob_path='crm/latest.csv', required_headers={'id', 'name'}),
+    'bd-txn': _CsvSpec(
+        blob_path='bd/transactions.csv', required_headers={'transaction_id', 'account_id', 'amount', 'date'}
+    ),
+    'bd-accts': _CsvSpec(
+        blob_path='bd/accounts.csv', required_headers={'account_id', 'account_name', 'account_type', 'relationship_id'}
+    ),
+    'bd-hold': _CsvSpec(
+        blob_path='bd/holdings.csv',
+        required_headers={'holding_id', 'account_id', 'security_name', 'quantity', 'market_value', 'as_of_date'},
+    ),
+}
+"""To simplify logic before first iteration/delivery, each CSV type shares the same GCS path for now (that the Unification pipeline reads)."""
+
+
+class ErrorNames(Enum):
+    CSV_DUPLICATE_COLUMN_ERR = 'CSV_DUPLICATE_COLUMN_ERR'
+    CSV_MISSING_COLUMN_ERR = 'CSV_MISSING_COLUMN_ERR'
+    CSV_ROW_WIDTH_ERR = 'CSV_ROW_WIDTH_ERR'
+    CSV_NO_DATA_ROWS_ERR = 'CSV_NO_DATA_ROWS_ERR'
+    CSV_DECODE_ERR = 'CSV_DECODE_ERR'
+    CSV_PARSE_ERR = 'CSV_PARSE_ERR'
+    MISSING_CSV_FILE_ERR = 'MISSING_CSV_FILE_ERR'
+    CSV_FILE_EMPTY_ERR = 'CSV_FILE_EMPTY_ERR'
+    UNSUPPORTED_CSV_TYPE = 'UNSUPPORTED_CSV_TYPE'
+    INTERNAL_UPLOAD_ERR = 'INTERNAL_UPLOAD_ERR'
+    CSV_UPLOAD_ERR = 'CSV_UPLOAD_ERR'
+    AUDIT_UPLOAD_ERR = 'AUDIT_UPLOAD_ERR'
+
+
+class CsvValidationError(ValueError):
+    def __init__(self, error_code: ErrorNames) -> None:
+        self.error_code = error_code
+        super().__init__(error_code.value)
+
+
+def _validate_csv(content: bytes, csv_spec: _CsvSpec) -> int:
+    """Return the nonblank row count or raise CsvValidationError."""
     row_count = 0
     try:
         with io.StringIO(content.decode('utf-8-sig'), newline='') as stream:
@@ -49,25 +81,26 @@ def _validate_csv(content: bytes, required_headers: set[str]) -> int:
             headers = reader.fieldnames or []
             unique_headers = set(headers)
             if len(unique_headers) != len(headers):
-                raise UploadError('CSV contains duplicate column names. Each column name must be unique.')
+                raise CsvValidationError(ErrorNames.CSV_DUPLICATE_COLUMN_ERR)
 
-            missing = required_headers - unique_headers
+            missing = csv_spec.required_headers - unique_headers
             if missing:
-                raise UploadError(f'CSV missing required columns: {", ".join(sorted(missing))}.')
+                raise CsvValidationError(ErrorNames.CSV_MISSING_COLUMN_ERR)
 
             for row in reader:
                 values = row.values()
+                # DictReader uses a None key for extra fields and None values for missing fields.
                 if None in row or None in values:
-                    raise UploadError(f'CSV record ending on line {reader.line_num} does not match the header width.')
+                    raise CsvValidationError(ErrorNames.CSV_ROW_WIDTH_ERR)
                 if any(value.strip() for value in values):
                     row_count += 1
     except UnicodeDecodeError as exc:
-        raise UploadError('CSV must be encoded as UTF-8.') from exc
+        raise CsvValidationError(ErrorNames.CSV_DECODE_ERR) from exc
     except csv.Error as exc:
-        raise UploadError('Could not parse CSV.') from exc
+        raise CsvValidationError(ErrorNames.CSV_PARSE_ERR) from exc
 
     if not row_count:
-        raise UploadError('CSV contains no data rows.')
+        raise CsvValidationError(ErrorNames.CSV_NO_DATA_ROWS_ERR)
     return row_count
 
 
@@ -92,45 +125,62 @@ def _store_csv(content: bytes, blob_path: str, *, csv_type: str, filename: str, 
         )
     except Exception:
         # The CSV is already stored; an audit failure does not undo it.
-        logger.warning('upload.audit_write_failed caller_id=%s csv_type=%s', caller_id, csv_type)
+        logger.exception(None, error=ErrorNames.AUDIT_UPLOAD_ERR)
 
     return f'gs://{_GCS_BUCKET}/{blob_path}'
 
 
-@bp.post('')
-@strict_mutation_limit
-@login_required
-def upload_csv():
+def _upload_csv() -> tuple[dict[str, Any], int]:
     request.max_content_length = int(env_config['MAX_UPLOAD_BYTES'])
     upload = request.files.get('file')
 
     csv_type = request.args.get('type', '')
     caller_id = str(session['user_id'])
 
-    if upload is None or not upload.filename:
-        return jsonify({'error': "Form field 'file' is required."}), 400
+    structlog.contextvars.bind_contextvars(event=LogEvent.UPLOAD_CSV, csv_type=csv_type)
 
-    content = upload.read()
-    if not content:
-        return jsonify({'error': 'Uploaded file is empty.'}), 400
+    if upload is None or not upload.filename:
+        return ({'error': ErrorNames.MISSING_CSV_FILE_ERR.value}), 400
 
     csv_spec = _CSV_TYPES.get(csv_type)
     if csv_spec is None:
-        return jsonify({'error': f'Choose a supported CSV type: {", ".join(_CSV_TYPES)}.'}), 400
-    blob_path, required_headers = csv_spec
+        return ({'error': ErrorNames.UNSUPPORTED_CSV_TYPE.value}), 400
+    structlog.contextvars.bind_contextvars(blob_path=csv_spec.blob_path)
+
+    content = upload.read()
+    if not content:
+        return ({'error': ErrorNames.CSV_FILE_EMPTY_ERR.value}), 400
 
     try:
-        row_count = _validate_csv(content, required_headers)
-    except UploadError as exc:
-        return jsonify({'error': str(exc)}), 400
+        row_count = _validate_csv(content, csv_spec)
+    except CsvValidationError as exc:
+        return {'error': exc.error_code.value, 'exc_info': exc}, 400
 
     try:
         uri = _store_csv(
-            content, blob_path, csv_type=csv_type, filename=upload.filename, caller_id=caller_id, row_count=row_count
+            content,
+            blob_path=csv_spec.blob_path,
+            csv_type=csv_type,
+            filename=upload.filename,
+            caller_id=caller_id,
+            row_count=row_count,
         )
-    except Exception:
-        logger.error('upload.storage_write_failed caller_id=%s csv_type=%s', caller_id, csv_type)
-        return jsonify({'error': 'Upload failed. Check server logs.'}), 500
+    except Exception as exc:
+        return ({'error': ErrorNames.INTERNAL_UPLOAD_ERR.value, 'exc_info': exc}), 500
 
-    logger.info('upload.complete caller_id=%s csv_type=%s row_count=%s uri=%s', caller_id, csv_type, row_count, uri)
-    return jsonify({'uri': uri, 'row_count': row_count})
+    return {'uri': uri, 'row_count': row_count}, 200
+
+
+@bp.post('')
+@strict_mutation_limit
+@login_required
+def upload_csv():
+    response, status_code = _upload_csv()
+    exc_info = response.pop('exc_info', None)
+    if status_code >= 500:
+        logger.error(None, exc_info=exc_info, **response)
+    elif status_code >= 400:
+        logger.warning(None, exc_info=exc_info, **response)
+    else:
+        logger.info(None, **response)
+    return jsonify(response), status_code

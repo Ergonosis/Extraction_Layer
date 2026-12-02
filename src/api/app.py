@@ -4,7 +4,8 @@ import logging
 import os
 import sys
 
-from flask import Flask, jsonify, send_from_directory
+import structlog
+from flask import Flask, jsonify, request, send_from_directory, session
 from flask_cors import CORS
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
@@ -99,6 +100,17 @@ def create_app(config_class=Config):
     app.config['PROPAGATE_EXCEPTIONS'] = False
     _assert_dev_login_safe(app)
     _assert_production_secrets(app)
+
+    @app.before_request
+    def _bind_log_context():
+        structlog.contextvars.clear_contextvars()
+        structlog.contextvars.bind_contextvars(
+            route=request.url_rule.rule if request.url_rule is not None else None, user_id=session.get('user_id')
+        )
+
+    @app.teardown_request
+    def _clear_log_context(exc):
+        structlog.contextvars.clear_contextvars()
 
     CORS(app, origins=app.config['CORS_ORIGINS'], supports_credentials=True)
 
