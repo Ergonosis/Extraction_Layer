@@ -28,17 +28,17 @@ def test_validate_csv_returns_row_count(content: bytes, row_count: int) -> None:
 @pytest.mark.parametrize(
     ('content', 'error_code', 'cause_type'),
     [
-        (b'id,name\n1,Example\n2\n', upload.ErrorNames.CSV_ROW_WIDTH_ERR, None),
-        (b'id,name\n1,Example,extra\n', upload.ErrorNames.CSV_ROW_WIDTH_ERR, None),
-        (b'id,name,name\n1,Example,Other\n', upload.ErrorNames.CSV_DUPLICATE_COLUMN_ERR, None),
-        (b'id\n1\n', upload.ErrorNames.CSV_MISSING_COLUMN_ERR, None),
-        (b'id,name\n', upload.ErrorNames.CSV_NO_DATA_ROWS_ERR, None),
-        (b'\xff', upload.ErrorNames.CSV_DECODE_ERR, UnicodeDecodeError),
-        (b'id,name\n1,"Example\n', upload.ErrorNames.CSV_PARSE_ERR, upload.csv.Error),
+        (b'id,name\n1,Example\n2\n', upload.ErrorCode.CSV_ROW_WIDTH_ERR, None),
+        (b'id,name\n1,Example,extra\n', upload.ErrorCode.CSV_ROW_WIDTH_ERR, None),
+        (b'id,name,name\n1,Example,Other\n', upload.ErrorCode.CSV_DUPLICATE_COLUMN_ERR, None),
+        (b'id\n1\n', upload.ErrorCode.CSV_MISSING_COLUMN_ERR, None),
+        (b'id,name\n', upload.ErrorCode.CSV_NO_DATA_ROWS_ERR, None),
+        (b'\xff', upload.ErrorCode.CSV_DECODE_ERR, UnicodeDecodeError),
+        (b'id,name\n1,"Example\n', upload.ErrorCode.CSV_PARSE_ERR, upload.csv.Error),
     ],
 )
 def test_validate_csv_raises_error_with_original_cause(
-    content: bytes, error_code: upload.ErrorNames, cause_type: type[Exception] | None
+    content: bytes, error_code: upload.ErrorCode, cause_type: type[Exception] | None
 ) -> None:
     with pytest.raises(upload.CsvValidationError) as exc_info:
         upload._validate_csv(content, upload._CSV_TYPES['crm'])
@@ -147,18 +147,18 @@ def test_upload_preserves_canonical_paths_and_metadata_only_audit(
 @pytest.mark.parametrize(
     ('content', 'csv_type', 'error_code'),
     [
-        (None, 'crm', upload.ErrorNames.MISSING_CSV_FILE_ERR),
-        (b'', 'crm', upload.ErrorNames.CSV_FILE_EMPTY_ERR),
-        (b'id,name\n1,Example\n', 'invalid', upload.ErrorNames.UNSUPPORTED_CSV_TYPE),
-        (b'\xff', 'crm', upload.ErrorNames.CSV_DECODE_ERR),
-        (b'id,private header\n1,Example\n', 'crm', upload.ErrorNames.CSV_MISSING_COLUMN_ERR),
-        (b'id,name,name\n1,Example,Other\n', 'crm', upload.ErrorNames.CSV_DUPLICATE_COLUMN_ERR),
-        (b'id,name,private header,private header\n1,Example,a,b\n', 'crm', upload.ErrorNames.CSV_DUPLICATE_COLUMN_ERR),
-        (b'id,name\n1\n', 'crm', upload.ErrorNames.CSV_ROW_WIDTH_ERR),
-        (b'id,name\n1,Example,extra\n', 'crm', upload.ErrorNames.CSV_ROW_WIDTH_ERR),
-        (b'id,name\n1,"Example\n', 'crm', upload.ErrorNames.CSV_PARSE_ERR),
-        (b'id,name\n,\n', 'crm', upload.ErrorNames.CSV_NO_DATA_ROWS_ERR),
-        (b'id,name\n', 'crm', upload.ErrorNames.CSV_NO_DATA_ROWS_ERR),
+        (None, 'crm', upload.ErrorCode.MISSING_CSV_FILE_ERR),
+        (b'', 'crm', upload.ErrorCode.CSV_FILE_EMPTY_ERR),
+        (b'id,name\n1,Example\n', 'invalid', upload.ErrorCode.UNSUPPORTED_CSV_TYPE),
+        (b'\xff', 'crm', upload.ErrorCode.CSV_DECODE_ERR),
+        (b'id,private header\n1,Example\n', 'crm', upload.ErrorCode.CSV_MISSING_COLUMN_ERR),
+        (b'id,name,name\n1,Example,Other\n', 'crm', upload.ErrorCode.CSV_DUPLICATE_COLUMN_ERR),
+        (b'id,name,private header,private header\n1,Example,a,b\n', 'crm', upload.ErrorCode.CSV_DUPLICATE_COLUMN_ERR),
+        (b'id,name\n1\n', 'crm', upload.ErrorCode.CSV_ROW_WIDTH_ERR),
+        (b'id,name\n1,Example,extra\n', 'crm', upload.ErrorCode.CSV_ROW_WIDTH_ERR),
+        (b'id,name\n1,"Example\n', 'crm', upload.ErrorCode.CSV_PARSE_ERR),
+        (b'id,name\n,\n', 'crm', upload.ErrorCode.CSV_NO_DATA_ROWS_ERR),
+        (b'id,name\n', 'crm', upload.ErrorCode.CSV_NO_DATA_ROWS_ERR),
     ],
 )
 def test_invalid_upload_does_not_write(
@@ -166,7 +166,7 @@ def test_invalid_upload_does_not_write(
     capfdbinary: pytest.CaptureFixture[bytes],
     content: bytes | None,
     csv_type: str,
-    error_code: upload.ErrorNames,
+    error_code: upload.ErrorCode,
 ) -> None:
     client, storage = upload_client
     _sign_in(client)
@@ -205,7 +205,7 @@ def test_audit_failure_does_not_fail_upload(
     assert write.call_count == 2
     audit_log, completion_log = [json.loads(line) for line in capfdbinary.readouterr().out.splitlines()]
     assert audit_log['severity'] == 'ERROR'
-    assert audit_log['error'] == upload.ErrorNames.AUDIT_UPLOAD_ERR.value
+    assert audit_log['error'] == upload.ErrorCode.AUDIT_UPLOAD_ERR.value
     assert 'audit write failed' in audit_log['stack_trace']
     assert completion_log['severity'] == 'INFO'
 
@@ -220,7 +220,7 @@ def test_storage_failure_does_not_write_audit(
 
     response = _post(client)
     assert response.status_code == 500
-    assert response.json == {'error': upload.ErrorNames.INTERNAL_UPLOAD_ERR.value}
+    assert response.json == {'error': upload.ErrorCode.INTERNAL_UPLOAD_ERR.value}
     blob.assert_called_once_with('crm/latest.csv')
     log = json.loads(capfdbinary.readouterr().out)
     assert log['severity'] == 'ERROR'

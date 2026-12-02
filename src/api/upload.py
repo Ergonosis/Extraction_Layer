@@ -18,15 +18,29 @@ from src.env import env_config
 from src.log_events import LogEvent
 from src.logger import logger
 
-# todo: use structured gcp log
 # todo: add manual trigger after successful upload: unification + auditing layer
 # todo: error notification format @damir
 
-bp = Blueprint('upload', __name__)
+
+class ErrorCode(Enum):
+    CSV_DUPLICATE_COLUMN_ERR = 'CSV_DUPLICATE_COLUMN_ERR'
+    CSV_MISSING_COLUMN_ERR = 'CSV_MISSING_COLUMN_ERR'
+    CSV_ROW_WIDTH_ERR = 'CSV_ROW_WIDTH_ERR'
+    CSV_NO_DATA_ROWS_ERR = 'CSV_NO_DATA_ROWS_ERR'
+    CSV_DECODE_ERR = 'CSV_DECODE_ERR'
+    CSV_PARSE_ERR = 'CSV_PARSE_ERR'
+    MISSING_CSV_FILE_ERR = 'MISSING_CSV_FILE_ERR'
+    CSV_FILE_EMPTY_ERR = 'CSV_FILE_EMPTY_ERR'
+    UNSUPPORTED_CSV_TYPE = 'UNSUPPORTED_CSV_TYPE'
+    INTERNAL_UPLOAD_ERR = 'INTERNAL_UPLOAD_ERR'
+    CSV_UPLOAD_ERR = 'CSV_UPLOAD_ERR'
+    AUDIT_UPLOAD_ERR = 'AUDIT_UPLOAD_ERR'
 
 
-_GCS_BUCKET = 'ergonosis-data'
-_GCS_TIMEOUT_SECONDS = 15
+class CsvValidationError(ValueError):
+    def __init__(self, error_code: ErrorCode) -> None:
+        self.error_code = error_code
+        super().__init__(error_code.value)
 
 
 @dataclass
@@ -35,6 +49,11 @@ class _CsvSpec:
     required_headers: set[str]
 
 
+bp = Blueprint('upload', __name__)
+
+
+_GCS_BUCKET = 'ergonosis-data'
+_GCS_TIMEOUT_SECONDS = 15
 _CSV_TYPES: dict[str, _CsvSpec] = {
     'crm': _CsvSpec(blob_path='crm/latest.csv', required_headers={'id', 'name'}),
     'bd-txn': _CsvSpec(
@@ -51,27 +70,6 @@ _CSV_TYPES: dict[str, _CsvSpec] = {
 """To simplify logic before first iteration/delivery, each CSV type shares the same GCS path for now (that the Unification pipeline reads)."""
 
 
-class ErrorNames(Enum):
-    CSV_DUPLICATE_COLUMN_ERR = 'CSV_DUPLICATE_COLUMN_ERR'
-    CSV_MISSING_COLUMN_ERR = 'CSV_MISSING_COLUMN_ERR'
-    CSV_ROW_WIDTH_ERR = 'CSV_ROW_WIDTH_ERR'
-    CSV_NO_DATA_ROWS_ERR = 'CSV_NO_DATA_ROWS_ERR'
-    CSV_DECODE_ERR = 'CSV_DECODE_ERR'
-    CSV_PARSE_ERR = 'CSV_PARSE_ERR'
-    MISSING_CSV_FILE_ERR = 'MISSING_CSV_FILE_ERR'
-    CSV_FILE_EMPTY_ERR = 'CSV_FILE_EMPTY_ERR'
-    UNSUPPORTED_CSV_TYPE = 'UNSUPPORTED_CSV_TYPE'
-    INTERNAL_UPLOAD_ERR = 'INTERNAL_UPLOAD_ERR'
-    CSV_UPLOAD_ERR = 'CSV_UPLOAD_ERR'
-    AUDIT_UPLOAD_ERR = 'AUDIT_UPLOAD_ERR'
-
-
-class CsvValidationError(ValueError):
-    def __init__(self, error_code: ErrorNames) -> None:
-        self.error_code = error_code
-        super().__init__(error_code.value)
-
-
 def _validate_csv(content: bytes, csv_spec: _CsvSpec) -> int:
     """Return the nonblank row count or raise CsvValidationError."""
     row_count = 0
@@ -81,26 +79,26 @@ def _validate_csv(content: bytes, csv_spec: _CsvSpec) -> int:
             headers = reader.fieldnames or []
             unique_headers = set(headers)
             if len(unique_headers) != len(headers):
-                raise CsvValidationError(ErrorNames.CSV_DUPLICATE_COLUMN_ERR)
+                raise CsvValidationError(ErrorCode.CSV_DUPLICATE_COLUMN_ERR)
 
             missing = csv_spec.required_headers - unique_headers
             if missing:
-                raise CsvValidationError(ErrorNames.CSV_MISSING_COLUMN_ERR)
+                raise CsvValidationError(ErrorCode.CSV_MISSING_COLUMN_ERR)
 
             for row in reader:
                 values = row.values()
                 # DictReader uses a None key for extra fields and None values for missing fields.
                 if None in row or None in values:
-                    raise CsvValidationError(ErrorNames.CSV_ROW_WIDTH_ERR)
+                    raise CsvValidationError(ErrorCode.CSV_ROW_WIDTH_ERR)
                 if any(value.strip() for value in values):
                     row_count += 1
     except UnicodeDecodeError as exc:
-        raise CsvValidationError(ErrorNames.CSV_DECODE_ERR) from exc
+        raise CsvValidationError(ErrorCode.CSV_DECODE_ERR) from exc
     except csv.Error as exc:
-        raise CsvValidationError(ErrorNames.CSV_PARSE_ERR) from exc
+        raise CsvValidationError(ErrorCode.CSV_PARSE_ERR) from exc
 
     if not row_count:
-        raise CsvValidationError(ErrorNames.CSV_NO_DATA_ROWS_ERR)
+        raise CsvValidationError(ErrorCode.CSV_NO_DATA_ROWS_ERR)
     return row_count
 
 
@@ -125,7 +123,7 @@ def _store_csv(content: bytes, blob_path: str, *, csv_type: str, filename: str, 
         )
     except Exception:
         # The CSV is already stored; an audit failure does not undo it.
-        logger.exception(None, error=ErrorNames.AUDIT_UPLOAD_ERR)
+        logger.exception(None, error=ErrorCode.AUDIT_UPLOAD_ERR)
 
     return f'gs://{_GCS_BUCKET}/{blob_path}'
 
@@ -140,16 +138,16 @@ def _upload_csv() -> tuple[dict[str, Any], int]:
     structlog.contextvars.bind_contextvars(event=LogEvent.UPLOAD_CSV, csv_type=csv_type)
 
     if upload is None or not upload.filename:
-        return ({'error': ErrorNames.MISSING_CSV_FILE_ERR.value}), 400
+        return ({'error': ErrorCode.MISSING_CSV_FILE_ERR.value}), 400
 
     csv_spec = _CSV_TYPES.get(csv_type)
     if csv_spec is None:
-        return ({'error': ErrorNames.UNSUPPORTED_CSV_TYPE.value}), 400
+        return ({'error': ErrorCode.UNSUPPORTED_CSV_TYPE.value}), 400
     structlog.contextvars.bind_contextvars(blob_path=csv_spec.blob_path)
 
     content = upload.read()
     if not content:
-        return ({'error': ErrorNames.CSV_FILE_EMPTY_ERR.value}), 400
+        return ({'error': ErrorCode.CSV_FILE_EMPTY_ERR.value}), 400
 
     try:
         row_count = _validate_csv(content, csv_spec)
@@ -166,7 +164,7 @@ def _upload_csv() -> tuple[dict[str, Any], int]:
             row_count=row_count,
         )
     except Exception as exc:
-        return ({'error': ErrorNames.INTERNAL_UPLOAD_ERR.value, 'exc_info': exc}), 500
+        return ({'error': ErrorCode.INTERNAL_UPLOAD_ERR.value, 'exc_info': exc}), 500
 
     return {'uri': uri, 'row_count': row_count}, 200
 
@@ -177,10 +175,12 @@ def _upload_csv() -> tuple[dict[str, Any], int]:
 def upload_csv():
     response, status_code = _upload_csv()
     exc_info = response.pop('exc_info', None)
+
     if status_code >= 500:
         logger.error(None, exc_info=exc_info, **response)
     elif status_code >= 400:
         logger.warning(None, exc_info=exc_info, **response)
     else:
         logger.info(None, **response)
+
     return jsonify(response), status_code
