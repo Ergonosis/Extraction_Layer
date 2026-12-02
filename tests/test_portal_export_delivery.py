@@ -8,6 +8,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from src.api.plaid_bp import service
+from src.billing import hooks as billing_hooks
 
 
 @pytest.fixture
@@ -20,6 +21,8 @@ def export_dependencies(monkeypatch):
     monkeypatch.setattr(service, 'decrypt_token', lambda _: 'test-token')
     monkeypatch.setattr(service, 'serialize_integration', lambda _: {'status': 'connected'})
     monkeypatch.setattr(service, 'audit', MagicMock())
+    monkeypatch.setattr(billing_hooks, 'require_entitled', MagicMock())
+    monkeypatch.setattr(billing_hooks, 'record_export_usage', MagicMock())
     return integration
 
 

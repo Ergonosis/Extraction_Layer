@@ -236,7 +236,7 @@ requires-dist = [
     { name = "google-cloud-storage", specifier = "~=3.17" },
     { name = "gunicorn", specifier = "~=27.0" },
     { name = "lxml", specifier = "~=6.2" },
-    { name = "msal", specifier = "==1.39.0" },
+    { name = "msal", specifier = "~=1.39" },
     { name = "orjson", specifier = "~=3.13" },
     { name = "plaid-python", specifier = "~=47.0" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.3.9,<4" },

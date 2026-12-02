@@ -1,8 +1,18 @@
+import assert from 'node:assert'
 import { spawn } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
+import { parseEnv } from 'node:util'
 
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type ResolvedConfig } from 'vite'
+
+import { validateEnvConfigBackend } from './env.ts'
+
+const __dirname = import.meta.dirname
+const envConfigBackend = parseEnv(readFileSync(path.join(__dirname, '../.env.dev'), 'utf8'))
+assert(validateEnvConfigBackend(envConfigBackend))
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -14,7 +24,7 @@ export default defineConfig({
     proxy: {
       // Forward portal /api/* calls to the Flask API during local development
       '/api': {
-        target: 'http://localhost:5000',
+        target: 'http://localhost:18080',
         changeOrigin: true,
         // Keep Set-Cookie on the Vite origin so SSO sessions work in the SPA.
         configure: proxy => {
@@ -28,6 +38,7 @@ export default defineConfig({
     },
   },
   resolve: { alias: { '@': '/src' }, dedupe: ['react', 'react-dom'] },
+  define: { __ENV_CONFIG_BACKEND__: envConfigBackend },
 })
 
 function compressHTML() {

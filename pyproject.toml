@@ -15,7 +15,7 @@ dependencies = [
     "google-cloud-storage~=3.17",
     "gunicorn~=27.0",
     "lxml~=6.2",
-    "msal==1.39.0",
+    "msal~=1.39",
     "orjson~=3.13",
     "plaid-python~=47.0",
     "psycopg[binary]>=3.3.9,<4",
@@ -24,7 +24,7 @@ dependencies = [
     "requests==2.34.2",
     "structlog~=26.1",
     "structlog-gcp~=0.5",
-    "stripe>=17,<18",
+    "stripe~=17.1",
 ]
 
 [dependency-groups]

@@ -76,7 +76,7 @@ RECORDS_DIR=records
 
 ### Runtime Flow
 
-1. Start the Flask app and open `http://localhost:5000`.
+1. Start the Flask app and open `http://localhost:18080`.
 2. Click **Connect Bank** — the frontend requests a `link_token` from `POST /api/create_link_token`.
 3. Plaid Link returns a `public_token` after the user authenticates.
 4. The frontend sends the `public_token` to `POST /api/exchange_public_token`.
@@ -89,7 +89,7 @@ RECORDS_DIR=records
 uv run python -m src.plaid.apps
 ```
 
-Open `http://localhost:5000` and connect an institution.
+Open `http://localhost:18080` and connect an institution.
 
 ### Running a manual date-range export
 

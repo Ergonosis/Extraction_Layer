@@ -6,6 +6,14 @@ import { userFacingApiError } from '../api/errors'
 
 const inputClassName = 'w-full min-w-0 rounded-md border border-slate-300 bg-white px-3 py-2.5'
 
+const MAX_UPLOAD_BYTES = Number.parseInt(__ENV_CONFIG_BACKEND__.MAX_UPLOAD_BYTES)
+const maxUploadSize = `${(MAX_UPLOAD_BYTES / 1024 ** 2).toLocaleString('en-US')} MiB`
+const fileTooLargeError = `Choose a CSV file smaller than ${maxUploadSize}.`
+
+function getFileSizeError(file: File | undefined) {
+  return file && file.size >= MAX_UPLOAD_BYTES ? fileTooLargeError : undefined
+}
+
 type UploadResult = { uri: string; row_count: number }
 
 export function FileUploadPage() {
@@ -30,6 +38,11 @@ export function FileUploadPage() {
       setError('Choose a file with the .csv extension.')
       return
     }
+    const sizeError = getFileSizeError(file)
+    if (sizeError) {
+      setError(sizeError)
+      return
+    }
 
     const csvType = form.get('type')
     const body = new FormData()
@@ -48,7 +61,7 @@ export function FileUploadPage() {
       setResult(data)
     } catch (err) {
       if (isAxiosError(err) && err.response?.status === 413) {
-        setError('The multipart upload must be under 10 MiB.')
+        setError(`Upload exceeds the ${maxUploadSize} limit. Choose a smaller CSV file.`)
       } else {
         setError(userFacingApiError(err, 'Upload failed. Try again.'))
       }
@@ -82,7 +95,25 @@ export function FileUploadPage() {
           <label className='font-semibold' htmlFor='upload-file'>
             CSV file
           </label>
-          <input className={inputClassName} id='upload-file' name='file' type='file' accept='.csv,text/csv' required />
+          <p className='text-sm text-slate-500' id='upload-file-hint'>
+            CSV files only. File must be smaller than {maxUploadSize}.
+          </p>
+          <input
+            className={inputClassName}
+            id='upload-file'
+            name='file'
+            type='file'
+            accept='.csv,text/csv'
+            aria-describedby={error === fileTooLargeError ? 'upload-file-hint upload-error' : 'upload-file-hint'}
+            aria-invalid={error === fileTooLargeError}
+            onChange={event => {
+              const sizeError = getFileSizeError(event.currentTarget.files?.[0])
+              event.currentTarget.setCustomValidity(sizeError ?? '')
+              setError(sizeError || null)
+              setResult(null)
+            }}
+            required
+          />
 
           <button
             className='cursor-pointer justify-self-start rounded-md bg-blue-600 px-5 py-2.5 font-semibold text-white disabled:cursor-wait disabled:opacity-60'
@@ -94,7 +125,7 @@ export function FileUploadPage() {
       </form>
 
       {error && (
-        <p className='mt-4 text-red-700' role='alert'>
+        <p className='mt-4 text-red-700' id='upload-error' role='alert'>
           {error}
         </p>
       )}

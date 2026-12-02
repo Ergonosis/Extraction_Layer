@@ -146,7 +146,7 @@ def test_oversized_upload_is_rejected_before_storage(
     client, storage = upload_client
     _sign_in(client)
     # Exercise the request limit without creating a production-sized payload.
-    monkeypatch.setattr(upload, '_MAX_REQUEST_BYTES', 1024)
+    monkeypatch.setitem(upload.env_config, 'MAX_UPLOAD_BYTES', '1024')
     assert _post(client, content=b'x' * 2048).status_code == 413
     storage.assert_not_called()
 

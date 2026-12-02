@@ -11,10 +11,12 @@ from google.cloud import storage
 
 from src.api.auth.decorators import login_required
 from src.api.rate_limit import strict_mutation_limit
+from src.env import env_config
 
 # todo: use structured gcp log
 # todo: verify return type
 # todo: add manual trigger after successful upload: unification + auditing layer
+# todo: error notification format @damir
 
 bp = Blueprint('upload', __name__)
 logger = logging.getLogger(__name__)
@@ -31,7 +33,6 @@ _CSV_TYPES = {
 }
 """ To simplify logic before delivery, each CSV type currently shares one GCS path (that the Unification pipeline reads)."""
 
-_MAX_REQUEST_BYTES = 10 * 1024 * 1024
 _GCS_TIMEOUT_SECONDS = 15
 
 
@@ -71,9 +72,10 @@ def _validate_csv(content: bytes, required_headers: set[str]) -> int:
 
 
 def _store_csv(content: bytes, blob_path: str, *, csv_type: str, filename: str, caller_id: str, row_count: int) -> str:
-    bucket = storage.Client().bucket(_GCS_BUCKET)
-    blob = bucket.blob(blob_path)
-    blob.upload_from_string(content, content_type='text/csv', timeout=_GCS_TIMEOUT_SECONDS, retry=None)
+    bucket = storage.Client().bucket(_GCS_BUCKET)  # pyright: ignore[reportUnknownMemberType]
+    bucket.blob(blob_path).upload_from_string(  # pyright: ignore[reportUnknownMemberType]
+        content, content_type='text/csv', timeout=_GCS_TIMEOUT_SECONDS
+    )
 
     # SOC2 Compliance
     audit = {
@@ -85,8 +87,8 @@ def _store_csv(content: bytes, blob_path: str, *, csv_type: str, filename: str, 
     }
     audit_path = blob_path.removesuffix('.csv') + '_upload_log.json'
     try:
-        bucket.blob(audit_path).upload_from_string(
-            json.dumps(audit), content_type='application/json', timeout=_GCS_TIMEOUT_SECONDS, retry=None
+        bucket.blob(audit_path).upload_from_string(  # pyright: ignore[reportUnknownMemberType]
+            json.dumps(audit), content_type='application/json', timeout=_GCS_TIMEOUT_SECONDS
         )
     except Exception:
         # The CSV is already stored; an audit failure does not undo it.
@@ -99,9 +101,12 @@ def _store_csv(content: bytes, blob_path: str, *, csv_type: str, filename: str, 
 @strict_mutation_limit
 @login_required
 def upload_csv():
-    request.max_content_length = _MAX_REQUEST_BYTES
-
+    request.max_content_length = int(env_config['MAX_UPLOAD_BYTES'])
     upload = request.files.get('file')
+
+    csv_type = request.args.get('type', '')
+    caller_id = str(session['user_id'])
+
     if upload is None or not upload.filename:
         return jsonify({'error': "Form field 'file' is required."}), 400
 
@@ -109,7 +114,6 @@ def upload_csv():
     if not content:
         return jsonify({'error': 'Uploaded file is empty.'}), 400
 
-    csv_type = request.args.get('type', '')
     csv_spec = _CSV_TYPES.get(csv_type)
     if csv_spec is None:
         return jsonify({'error': f'Choose a supported CSV type: {", ".join(_CSV_TYPES)}.'}), 400
@@ -120,7 +124,6 @@ def upload_csv():
     except UploadError as exc:
         return jsonify({'error': str(exc)}), 400
 
-    caller_id = str(session['user_id'])
     try:
         uri = _store_csv(
             content, blob_path, csv_type=csv_type, filename=upload.filename, caller_id=caller_id, row_count=row_count
