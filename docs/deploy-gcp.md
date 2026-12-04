@@ -2,10 +2,10 @@
 
 **Target layout**
 
-| Piece | Role |
-|---|---|
-| **Firebase Hosting** | Static SPA (`portal/dist`), CDN, independent frontend releases |
-| **Cloud Run** | API-only image, multiple instances |
+| Piece                    | Role                                                                     |
+| ------------------------ | ------------------------------------------------------------------------ |
+| **Firebase Hosting**     | Static SPA (`portal/dist`), CDN, independent frontend releases           |
+| **Cloud Run**            | API-only image, multiple instances                                       |
 | **Cloud SQL PostgreSQL** | Business data + server-side sessions + rate limits + session revocations |
 
 Same-origin cookies work because Hosting rewrites `/api/**` to Cloud Run and the session cookie is named `__session` (Firebase forwards that name).
@@ -14,17 +14,16 @@ Same-origin cookies work because Hosting rewrites `/api/**` to Cloud Run and the
 
 ## What is in git
 
-| Path | Role |
-|---|---|
-| `infra/portal/Dockerfile` | API-only Python/gunicorn image (no SPA) |
-| `infra/portal/cloudrun.yaml` | Cloud Run Service spec (image digest patched by CI) |
-| `firebase.json` / `.firebaserc` | Hosting public dir, `/api/**` → Cloud Run, SPA fallback, CSP |
-| `.github/workflows/deploy-portal-backend.yaml` | Build, migrate Job, deploy API (WIF) |
-| `.github/workflows/deploy-portal-frontend.yaml` | Build SPA and `firebase deploy --only hosting` |
-| `deploy/check-cloud-sql-ready.sh` | Preflight: SQL RUNNABLE + secrets ENABLED (no secret values) |
-| `deploy/migrate-cloud-run-job.sh` + `deploy/render-sql-job.py` | `flask db upgrade` as a Cloud Run Job (same image digest) |
-| `deploy/env.migrate.example` | Manual migrate Job variables |
-| `deploy/build-portal-local.sh` / `.ps1` | Local `portal/dist` build (bun) |
+| Path                                                             | Role                                                         |
+| ---------------------------------------------------------------- | ------------------------------------------------------------ |
+| `infra/portal/Dockerfile`                                        | API-only Python/gunicorn image (no SPA)                      |
+| `infra/portal/cloudrun.yaml`                                     | Cloud Run Service spec (image digest patched by CI)          |
+| `firebase.json` / `.firebaserc`                                  | Hosting public dir, `/api/**` → Cloud Run, SPA fallback, CSP |
+| `.github/workflows/deploy-portal-backend.yaml`                   | Build, migrate Job, deploy API (WIF)                         |
+| `.github/workflows/deploy-portal-frontend.yaml`                  | Build SPA and `firebase deploy --only hosting`               |
+| `deploy/check-cloud-sql-ready.sh`                                | Preflight: SQL RUNNABLE + secrets ENABLED (no secret values) |
+| `deploy/migrate-portal-database.sh` + `deploy/render-sql-job.py` | `flask db upgrade` as a Cloud Run Job (same image digest)    |
+| `deploy/build-portal-local.sh` / `.ps1`                          | Local `portal/dist` build (bun)                              |
 
 `.env.dev` is the committed, non-secret source for `CLOUD_SQL_INSTANCE` and related deploy names used by workflows.
 
@@ -66,9 +65,12 @@ Automated on `main` via GitHub Actions:
 
 Manual migrate (break-glass):
 
+Export `GCP_PROJECT_ID`, `REGION`, `CLOUD_SQL_INSTANCE`, `SERVICE_ACCOUNT`, and
+`IMAGE` (the API image with its immutable `@sha256:...` digest) before running.
+`JOB_NAME` is optional and defaults to `extraction-portal-migrate`.
+
 ```bash
-set -a && source deploy/env.migrate.local && set +a
-bash deploy/migrate-cloud-run-job.sh
+bash deploy/migrate-portal-database.sh
 ```
 
 ## Frontend (local)

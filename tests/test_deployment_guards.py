@@ -80,13 +80,13 @@ def test_unready_resource_or_api_failure_blocks_release(fake_cloud, settings):
 def test_mutable_migration_image_is_rejected_before_cloud_access(fake_cloud):
     env, log = fake_cloud
     env['IMAGE'] = 'example/api:latest'
-    assert run_script('migrate-cloud-run-job.sh', env).returncode != 0
+    assert run_script('migrate-portal-database.sh', env).returncode != 0
     assert not calls(log)
 
 
 def test_schema_job_uses_digest_and_waits_for_completion(fake_cloud):
     env, log = fake_cloud
-    assert run_script('migrate-cloud-run-job.sh', env).returncode == 0
+    assert run_script('migrate-portal-database.sh', env).returncode == 0
     deploy, execute = calls(log)
     assert deploy[:3] == ['run', 'jobs', 'replace']
     spec = json.loads(Path(env['JOB_SPEC']).read_text())
@@ -100,7 +100,7 @@ def test_schema_job_uses_digest_and_waits_for_completion(fake_cloud):
 def test_failed_schema_job_fails_the_release_step(fake_cloud):
     env, log = fake_cloud
     env['FAIL_JOB'] = 'true'
-    assert run_script('migrate-cloud-run-job.sh', env).returncode != 0
+    assert run_script('migrate-portal-database.sh', env).returncode != 0
     assert all(command[:2] == ['run', 'jobs'] for command in calls(log))
 
 
@@ -122,7 +122,7 @@ def test_preflight_uses_portal_secret_ids_by_default(fake_cloud):
 
 def test_job_mounts_secrets_without_aliases(fake_cloud):
     env, _log = fake_cloud
-    assert run_script('migrate-cloud-run-job.sh', env).returncode == 0
+    assert run_script('migrate-portal-database.sh', env).returncode == 0
     spec = json.loads(Path(env['JOB_SPEC']).read_text())
     task = spec['spec']['template']['spec']['template']['spec']
     secret_env = [value for value in task['containers'][0]['env'] if 'valueFrom' in value]

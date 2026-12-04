@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Run Alembic migrations against Cloud SQL via a one-shot Cloud Run Job.
+# Apply Portal database migrations to Cloud SQL via a one-shot Cloud Run Job.
 # Uses the same image as the API. Safe to re-run (Alembic tracks revisions).
 #
 # Required env: GCP_PROJECT_ID, REGION, CLOUD_SQL_INSTANCE, IMAGE (digest), and either
 # Secrets use their fixed Portal names in both environment variables and Secret Manager.
 # Required: SERVICE_ACCOUNT. Optional: JOB_NAME (default extraction-portal-migrate).
-# See deploy/env.migrate.example. The backend workflow executes this Job before publishing a revision.
+# The backend workflow supplies these variables and runs this Job before publishing a revision.
 
 set -euo pipefail
 

@@ -165,12 +165,12 @@ jobs:
       - name: Verify patched cloudrun.yaml
         run: test "$(grep -Fc "${{ env.DOCKER_IMAGE_NAME }}@${{ steps.docker_build.outputs.digest }}" "${{ env.CLOUD_RUN_FILE_PATH }}")" -eq 1
 
-      - name: Create schema with the API image digest
+      - name: Apply database migrations before deployment
         env:
           REGION: ${{ env.GCP_REGION }}
           SERVICE_ACCOUNT: ${{ env.GCP_SERVICE_SA_NAME }}
           IMAGE: ${{ env.DOCKER_IMAGE_NAME }}@${{ steps.docker_build.outputs.digest }}
-        run: bash deploy/migrate-cloud-run-job.sh
+        run: bash deploy/migrate-portal-database.sh
 
       - name: Deploy to Cloud Run
         run: |
