@@ -6,9 +6,9 @@ import os
 from datetime import timedelta
 from typing import ClassVar
 
-from dotenv import load_dotenv
+from src.env import load_env
 
-load_dotenv()
+load_env()
 
 
 def _env_bool(name: str, default: bool) -> bool:

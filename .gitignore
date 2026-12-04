@@ -1,5 +1,5 @@
 .DS_Store
-.env
+.env.secret
 __pycache__/
 venv/
 portal/.env.local

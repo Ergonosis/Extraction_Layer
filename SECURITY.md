@@ -1,15 +1,17 @@
 # Portal security notes
 
+Local Python commands require `APP_ENV=dev`; set `export APP_ENV=dev` in your
+shell first. Pytest sets it itself. The production image sets `APP_ENV=prod`.
+
 ## Applying the schema (local)
 
 PostgreSQL must be running. Then from the repo root:
 
 ```bash
-set FLASK_APP=src.api.app:create_app
-flask db upgrade
+uv run flask --app src.api.app:create_app db upgrade
 ```
 
-Use `EXTRACTION_PORTAL_DATABASE_URL` in `.env` if needed. Local default is `postgresql://portal:portal@localhost:5434/portal` (Docker `extraction-portal-postgres`). Do not use ports 5432/5433. Production uses Cloud SQL.
+Use `EXTRACTION_PORTAL_DATABASE_URL` in the gitignored `.env.secret` if needed. Local default is `postgresql://portal:portal@localhost:5434/portal` (Docker `extraction-portal-postgres`). Do not use ports 5432/5433. Production uses Cloud SQL.
 
 ## Shared sessions and rate limits
 
@@ -148,11 +150,11 @@ Mutating requests (`POST` / `PUT` / `DELETE` / `PATCH`) must send header `X-CSRF
 
 ## Loading secrets from GCP
 
-Set `USE_GCP_SECRETS=true` and `GCP_PROJECT_ID=...`. Then `SECRET_KEY`, `EXTRACTION_PORTAL_FERNET_KEY`, and other secrets can be loaded from Secret Manager (`SECRET_KEY_SECRET_ID` overrides the secret name). Locally, keep using `.env`.
+Set `USE_GCP_SECRETS=true` and `GCP_PROJECT_ID=...`. Then `SECRET_KEY`, `EXTRACTION_PORTAL_FERNET_KEY`, and other secrets can be loaded from Secret Manager using their fixed environment variable names. Flask's `SECRET_KEY` reads `EXTRACTION_PORTAL_FLASK_SECRET_KEY`. Locally, keep credentials in the gitignored `.env.secret`; `.env`, `.env.prod`, and `.env.dev` contain only non-secret settings.
 
 ## Fernet key (`EXTRACTION_PORTAL_FERNET_KEY`)
 
-Plaid and Microsoft Graph tokens are encrypted at rest with Fernet (symmetric AES). The key lives in **Google Cloud Secret Manager** in production. Local development may use a `.env` value; that is not acceptable in production.
+Plaid and Microsoft Graph tokens are encrypted at rest with Fernet (symmetric AES). The key lives in **Google Cloud Secret Manager** in production. Local development may use a `.env.secret` value; that is not acceptable in production.
 
 Generate a key:
 
@@ -160,7 +162,7 @@ Generate a key:
 python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 ```
 
-Store the output in Secret Manager (and locally in `.env` for dev only). Never commit the key. Never log plaintext tokens or the key.
+Store the output in Secret Manager (and locally in `.env.secret` for dev only). Never commit the key. Never log plaintext tokens or the key.
 
 ## Rotating `EXTRACTION_PORTAL_FERNET_KEY`
 
@@ -264,7 +266,7 @@ One development escape lets you use the portal without Microsoft SSO:
 
 ### `ENABLE_DEV_LOGIN` (real session, no Entra)
 
-In repo-root `.env` (local only):
+In repo-root `.env.dev` (local only):
 
 ```env
 FLASK_ENV=development
@@ -353,5 +355,5 @@ Use final names directly for environment variables and Secret Manager IDs:
 `EXTRACTION_PORTAL_DATABASE_URL`, `MSGRAPH_CLIENT_SECRET`, `PLAID_SECRET`.
 There are no *_SECRET_ID or *_SECRET override variables. Client IDs use
 MSGRAPH_CLIENT_ID and PLAID_CLIENT_ID. Flask's required SECRET_KEY config
-reads EXTRACTION_PORTAL_FLASK_SECRET_KEY. Existing local .env files must adopt
+reads EXTRACTION_PORTAL_FLASK_SECRET_KEY. Existing local .env.secret files must adopt
 these names; old aliases are not supported. Shared cloud credentials are unchanged.

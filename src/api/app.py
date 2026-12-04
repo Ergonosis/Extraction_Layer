@@ -15,9 +15,10 @@ from src.api.config import Config
 from src.api.extensions import db, migrate
 from src.api.middleware import register_security_middleware
 from src.api.rate_limit import init_limiter, limiter
+from src.env import load_env
 
+load_env()
 logger = logging.getLogger(__name__)
-
 _DEV_SECRET_DEFAULT = 'dev-only-change-me'
 
 

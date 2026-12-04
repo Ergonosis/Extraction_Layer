@@ -2,7 +2,8 @@
 
 Prerequisites (repo root):
   - Postgres running; Redis only for the explicit Redis backend
-  - Root `.env` with ENABLE_DEV_LOGIN=true, EXTRACTION_PORTAL_FERNET_KEY, PLAID_* sandbox keys
+  - `.env.dev` with ENABLE_DEV_LOGIN=true and Plaid sandbox settings
+  - Root `.env.secret` with EXTRACTION_PORTAL_FERNET_KEY and PLAID_SECRET
   - You already connected Plaid in the portal as the local dev user
     (Connections → Connect → sandbox Link, e.g. user_good / pass_good)
 
@@ -26,7 +27,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
-# Load repo-root .env before create_app (Config also load_dotenv).
+# Resolve local files from the repo root
 os.chdir(REPO_ROOT)
 
 

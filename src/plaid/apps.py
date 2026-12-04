@@ -2,7 +2,6 @@ import json
 import os
 from datetime import date
 
-from dotenv import load_dotenv
 from flask import Flask, jsonify, render_template_string, request
 from plaid.model.country_code import CountryCode
 from plaid.model.institutions_get_by_id_request import InstitutionsGetByIdRequest
@@ -12,11 +11,12 @@ from plaid.model.link_token_create_request import LinkTokenCreateRequest
 from plaid.model.link_token_create_request_user import LinkTokenCreateRequestUser
 from plaid.model.products import Products
 
+from src.env import load_env
 from src.plaid.extractors.matching import matches_any
 from src.plaid.extractors.plaid_ext import PlaidExtractor, fetch_and_store
 from src.plaid.paths import get_records_dir
 
-load_dotenv()
+load_env()
 app = Flask(__name__)
 
 plaid_engine = PlaidExtractor(os.getenv('PLAID_CLIENT_ID'), os.getenv('PLAID_SECRET'), os.getenv('PLAID_ENV'))

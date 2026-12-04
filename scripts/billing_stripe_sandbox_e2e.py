@@ -70,11 +70,10 @@ def main() -> int:
     parser.add_argument('--email', default='sandbox-billing@example.com')
     args = parser.parse_args()
 
-    # Load .env if present (same pattern as other scripts)
     try:
-        from dotenv import load_dotenv
+        from src.env import load_env
 
-        load_dotenv(REPO_ROOT / '.env')
+        load_env()
     except ImportError:
         pass
 

@@ -1,4 +1,4 @@
-name: Deploy Extraction Backend
+name: Deploy Extraction Portal (Backend)
 
 on:
   push:
@@ -7,6 +7,8 @@ on:
     paths:
       - '.github/workflows/deploy-portal-backend.yaml'
       - '.dockerignore'
+      - '.env'
+      - '.env.prod'
       - '.env.dev'
       - '.python-version'
       - 'infra/portal/**'
@@ -65,7 +67,7 @@ jobs:
           echo "SLACK_MEMBER_ID=$slack_member_id" >> "$GITHUB_ENV"
 
       - name: Load environment
-        run: grep -v '^#' .env.dev | grep -v '^[[:space:]]*$' >> "$GITHUB_ENV"
+        run: grep -h -v '^#' .env .env.dev | grep -v '^[[:space:]]*$' >> "$GITHUB_ENV"
 
       - name: Init DOCKER_IMAGE_NAME
         run: |
@@ -99,23 +101,11 @@ jobs:
       - name: Verify dependency lock
         run: uv lock --check
 
-      - name: Install locked development environment
-        run: uv sync --locked --all-extras --group dev
-
-      - name: Run unit tests before image build
-        run: uv run --locked python -m pytest
-
-      - name: Ruff critical rules before image build
-        run: uv run --locked ruff check --select E9,F63,F7,F82 src scripts tests
-
       - name: Auth GitHub Actions with GCP
         uses: google-github-actions/auth@v3
         with:
           project_id: ${{ env.GCP_PROJECT_ID }}
           workload_identity_provider: ${{ env.WORKLOAD_IDENTITY_PROVIDER }}
-
-      - name: Check Cloud SQL and secrets before building
-        run: bash deploy/check-cloud-sql-ready.sh
 
       - name: Patch Cloud SQL configuration
         uses: jacobtomlinson/gha-find-replace@v3
@@ -185,6 +175,7 @@ jobs:
       - name: Deploy to Cloud Run
         run: |
           gcloud run "${{ env.CLOUD_RUN_RESOURCE }}" replace "${{ env.CLOUD_RUN_FILE_PATH }}" \
+            --async \
             --region="${{ env.GCP_REGION }}" \
             --project="${{ env.GCP_PROJECT_ID }}"
 

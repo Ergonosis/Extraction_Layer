@@ -11,7 +11,7 @@ import { defineConfig, type ResolvedConfig } from 'vite'
 import { validateEnvConfigBackend } from './env.ts'
 
 const __dirname = import.meta.dirname
-const envConfigBackend = parseEnv(readFileSync(path.join(__dirname, '../.env.dev'), 'utf8'))
+const envConfigBackend = parseEnv(readFileSync(path.join(__dirname, '../.env'), 'utf8'))
 assert(validateEnvConfigBackend(envConfigBackend))
 
 // https://vite.dev/config/
