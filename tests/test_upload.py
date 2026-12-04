@@ -2,6 +2,7 @@
 
 import io
 import json
+from http import HTTPStatus
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -134,7 +135,7 @@ def test_upload_preserves_canonical_paths_and_metadata_only_audit(
     assert audit.kwargs['content_type'] == 'application/json'
     metadata = json.loads(audit.args[0])
     assert metadata.pop('uploaded_at')
-    assert metadata == {'caller_id': '1', 'csv_type': csv_type, 'original_filename': 'data.csv', 'row_count': 1}
+    assert metadata == {'user': '1', 'csv_type': csv_type, 'original_filename': 'data.csv', 'row_count': 1}
     log = json.loads(capfdbinary.readouterr().out)
     assert log['message'] == upload.LogEvent.UPLOAD_CSV.value
     assert log['severity'] == 'INFO'
@@ -220,8 +221,9 @@ def test_storage_failure_does_not_write_audit(
 
     response = _post(client)
     assert response.status_code == 500
-    assert response.json == {'error': upload.ErrorCode.INTERNAL_UPLOAD_ERR.value}
+    assert response.json == {'error': HTTPStatus(500).phrase}
     blob.assert_called_once_with('crm/latest.csv')
     log = json.loads(capfdbinary.readouterr().out)
     assert log['severity'] == 'ERROR'
+    assert log['error'] == upload.ErrorCode.INTERNAL_UPLOAD_ERR.value
     assert 'private details' in log['stack_trace']

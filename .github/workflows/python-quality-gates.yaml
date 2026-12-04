@@ -10,6 +10,7 @@ on:
       - '**/*.md'
       - '**/*.*gitignore'
       - '.github/**'
+      - 'infra/**'
   workflow_dispatch:
 
 jobs:
@@ -23,6 +24,8 @@ jobs:
 
       - name: Set up uv
         uses: astral-sh/setup-uv@v10.4.0
+        with:
+          save-cache: false
 
       # Fails if pyproject.toml changed without a matching committed uv.lock.
       - name: Verify dependency lock
@@ -39,6 +42,9 @@ jobs:
 
       - name: Set up uv
         uses: astral-sh/setup-uv@v10.4.0
+        with:
+          cache-suffix: ${{ github.job }}
+          cache-python: true
 
       - name: Install locked development environment
         run: uv sync --locked --all-extras --group dev
@@ -56,6 +62,9 @@ jobs:
 
       - name: Set up uv
         uses: astral-sh/setup-uv@v10.4.0
+        with:
+          cache-suffix: ${{ github.job }}
+          cache-python: true
 
       - name: Run Ruff checks
         run: uv run --locked ruff check --quiet src scripts tests
