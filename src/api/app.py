@@ -13,6 +13,7 @@ from werkzeug.exceptions import HTTPException
 
 from src.api.config import Config
 from src.api.extensions import db, migrate
+from src.api.json_provider import OrjsonProvider
 from src.api.middleware import register_security_middleware
 from src.api.rate_limit import init_limiter, limiter
 from src.env import load_env
@@ -95,6 +96,7 @@ def _register_error_handlers(app: Flask) -> None:
 def create_app(config_class=Config):
     """Create and configure the Flask application."""
     app = Flask(__name__)
+    app.json = OrjsonProvider(app)
     app.config.from_object(config_class)
     # Never enable Flask interactive debugger in this app factory.
     app.config['DEBUG'] = False
@@ -133,6 +135,7 @@ def create_app(config_class=Config):
     from src.api.billing_bp import bp as billing_bp
     from src.api.integrations import bp as integrations_bp
     from src.api.msgraph_bp import bp as msgraph_bp
+    from src.api.pipeline import bp as pipeline_bp
     from src.api.plaid_bp import bp as plaid_bp
     from src.api.upload import bp as upload_bp
 
@@ -141,6 +144,7 @@ def create_app(config_class=Config):
     app.register_blueprint(plaid_bp, url_prefix='/api/plaid')
     app.register_blueprint(msgraph_bp, url_prefix='/api/msgraph')
     app.register_blueprint(upload_bp, url_prefix='/api/upload')
+    app.register_blueprint(pipeline_bp, url_prefix='/api/pipeline_run')
     app.register_blueprint(billing_bp, url_prefix='/api/billing')
     app.register_blueprint(admin_billing_bp, url_prefix='/api/admin/billing')
 

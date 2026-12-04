@@ -24,8 +24,12 @@ load_env()
 
 class EnvConfig(TypedDict):
     MAX_UPLOAD_BYTES: str
+    GCP_PROJECT_ID: str
+    GCP_REGION: str
+    ERG_FULL_PIPELINE_WORKFLOW_NAME: str
 
 
 env_config = cast(EnvConfig, os.environ)
 
-assert env_config['MAX_UPLOAD_BYTES']
+for key in EnvConfig.__required_keys__:
+    assert env_config[key], f'Expect env var [{key}] to be set'

@@ -47,6 +47,9 @@ class Config:
     """Base configuration for the portal API."""
 
     FLASK_ENV = os.getenv('FLASK_ENV', 'development')
+    GCP_PROJECT_ID = os.getenv('GCP_PROJECT_ID', '')
+    GCP_REGION = os.getenv('GCP_REGION', '')
+    ERG_FULL_PIPELINE_WORKFLOW_NAME = os.getenv('ERG_FULL_PIPELINE_WORKFLOW_NAME', '')
 
     SECRET_KEY = _load_secret('EXTRACTION_PORTAL_FLASK_SECRET_KEY', 'dev-only-change-me')
     # Local default: dedicated extraction-portal-postgres Docker container (host port 5434).

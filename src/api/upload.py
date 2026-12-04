@@ -5,7 +5,8 @@ import io
 import json
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from enum import Enum
+from enum import StrEnum
+from http import HTTPStatus
 from typing import Any
 
 import structlog
@@ -18,11 +19,8 @@ from src.env import env_config
 from src.log_events import LogEvent
 from src.logger import logger
 
-# todo: add manual trigger after successful upload: unification + auditing layer
-# todo: error notification format @damir
 
-
-class ErrorCode(Enum):
+class ErrorCode(StrEnum):
     CSV_DUPLICATE_COLUMN_ERR = 'CSV_DUPLICATE_COLUMN_ERR'
     CSV_MISSING_COLUMN_ERR = 'CSV_MISSING_COLUMN_ERR'
     CSV_ROW_WIDTH_ERR = 'CSV_ROW_WIDTH_ERR'
@@ -102,7 +100,7 @@ def _validate_csv(content: bytes, csv_spec: _CsvSpec) -> int:
     return row_count
 
 
-def _store_csv(content: bytes, blob_path: str, *, csv_type: str, filename: str, caller_id: str, row_count: int) -> str:
+def _store_csv(content: bytes, blob_path: str, *, csv_type: str, filename: str, user: str, row_count: int) -> str:
     bucket = storage.Client().bucket(_GCS_BUCKET)  # pyright: ignore[reportUnknownMemberType]
     bucket.blob(blob_path).upload_from_string(  # pyright: ignore[reportUnknownMemberType]
         content, content_type='text/csv', timeout=_GCS_TIMEOUT_SECONDS
@@ -111,7 +109,7 @@ def _store_csv(content: bytes, blob_path: str, *, csv_type: str, filename: str, 
     # SOC2 Compliance
     audit = {
         'uploaded_at': datetime.now(UTC).isoformat(),
-        'caller_id': caller_id,
+        'user': user,
         'csv_type': csv_type,
         'original_filename': filename,
         'row_count': row_count,
@@ -131,11 +129,12 @@ def _store_csv(content: bytes, blob_path: str, *, csv_type: str, filename: str, 
 def _upload_csv() -> tuple[dict[str, Any], int]:
     request.max_content_length = int(env_config['MAX_UPLOAD_BYTES'])
     upload = request.files.get('file')
-
     csv_type = request.args.get('type', '')
-    caller_id = str(session['user_id'])
 
-    structlog.contextvars.bind_contextvars(event=LogEvent.UPLOAD_CSV, csv_type=csv_type)
+    curr_user = str(session['user_id'])
+    curr_org = str(session['organization_id'])
+
+    structlog.contextvars.bind_contextvars(csv_type=csv_type, user=curr_user, org=curr_org)
 
     if upload is None or not upload.filename:
         return ({'error': ErrorCode.MISSING_CSV_FILE_ERR.value}), 400
@@ -160,7 +159,7 @@ def _upload_csv() -> tuple[dict[str, Any], int]:
             blob_path=csv_spec.blob_path,
             csv_type=csv_type,
             filename=upload.filename,
-            caller_id=caller_id,
+            user=curr_user,
             row_count=row_count,
         )
     except Exception as exc:
@@ -173,11 +172,14 @@ def _upload_csv() -> tuple[dict[str, Any], int]:
 @strict_mutation_limit
 @login_required
 def upload_csv():
+    structlog.contextvars.bind_contextvars(event=LogEvent.UPLOAD_CSV)
+
     response, status_code = _upload_csv()
     exc_info = response.pop('exc_info', None)
 
     if status_code >= 500:
         logger.error(None, exc_info=exc_info, **response)
+        response = {'error': HTTPStatus(500).phrase}
     elif status_code >= 400:
         logger.warning(None, exc_info=exc_info, **response)
     else:
