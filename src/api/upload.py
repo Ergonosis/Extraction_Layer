@@ -2,13 +2,13 @@
 
 import csv
 import io
-import json
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
 from http import HTTPStatus
 from typing import Any
 
+import msgspec
 import structlog
 from flask import Blueprint, jsonify, request, session
 from google.cloud import storage
@@ -117,7 +117,7 @@ def _store_csv(content: bytes, blob_path: str, *, csv_type: str, filename: str, 
     audit_path = blob_path.removesuffix('.csv') + '_upload_log.json'
     try:
         bucket.blob(audit_path).upload_from_string(  # pyright: ignore[reportUnknownMemberType]
-            json.dumps(audit), content_type='application/json', timeout=_GCS_TIMEOUT_SECONDS
+            msgspec.json.encode(audit), content_type='application/json', timeout=_GCS_TIMEOUT_SECONDS
         )
     except Exception:
         # The CSV is already stored; an audit failure does not undo it.

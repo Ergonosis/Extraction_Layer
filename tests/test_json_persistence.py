@@ -1,8 +1,9 @@
 """JSON persistence tests — mock plaid_ext so importing apps does not need live Plaid wiring."""
 
-import json
 import sys
 from unittest.mock import MagicMock
+
+import msgspec
 
 # Stub Plaid extractor before apps pulls it in
 _mock_ext = MagicMock()
@@ -29,7 +30,7 @@ def test_save_json_creates_records_dir(tmp_path, monkeypatch):
     apps._save_json(apps.ITEMS_FILE, {'x': 1})
 
     assert nested.exists()
-    assert json.loads((nested / apps.ITEMS_FILE).read_text(encoding='utf-8')) == {'x': 1}
+    assert msgspec.json.decode((nested / apps.ITEMS_FILE).read_bytes()) == {'x': 1}
 
 
 def test_save_token_persists_access_token(records_dir):

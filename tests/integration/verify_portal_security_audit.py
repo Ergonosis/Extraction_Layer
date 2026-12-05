@@ -8,12 +8,13 @@ Requires Postgres; Redis only for the explicit Redis backend. External IdP/Plaid
 
 from __future__ import annotations
 
-import json
 import os
 import sys
 import uuid
 from pathlib import Path
 from unittest.mock import patch
+
+import msgspec
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -54,7 +55,7 @@ def _csrf(client) -> str:
 
 
 def _assert_no_secrets(payload: object, *extra: str) -> None:
-    blob = json.dumps(payload, default=str).lower()
+    blob = msgspec.json.encode(payload, enc_hook=str).decode('utf-8').lower()
     needles = [
         'access_token',
         'refresh_token',
@@ -186,7 +187,7 @@ def main() -> int:
     if boom.status_code != 500:
         fail(f'expected 500, got {boom.status_code}')
     body = boom.get_json() or {}
-    blob = json.dumps(body).lower()
+    blob = msgspec.json.encode(body).decode('utf-8').lower()
     if 'secret_path' in blob or 'fernet' in blob or 'traceback' in blob or 'c:/' in blob:
         fail(f'500 response leaked details: {body}')
     if body.get('error') != 'Internal server error':

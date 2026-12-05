@@ -1,8 +1,9 @@
 """Pure helpers for Plaid export shaping and file write (no Plaid SDK)."""
 
-import json
 import os
 from datetime import date, timedelta
+
+import msgspec
 
 from src.plaid.extractors.matching import matches_any
 
@@ -69,6 +70,6 @@ def write_export(data, filename):
     parent = os.path.dirname(filename)
     if parent:
         os.makedirs(parent, exist_ok=True)
-    with open(filename, 'w') as f:
-        json.dump(data, f, indent=4, default=str)
+    with open(filename, 'wb') as f:
+        f.write(msgspec.json.format(msgspec.json.encode(data, enc_hook=str), indent=4))
     return filename

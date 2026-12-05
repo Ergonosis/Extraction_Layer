@@ -1,7 +1,7 @@
-import json
 import os
 from datetime import date
 
+import msgspec
 from flask import Flask, jsonify, render_template_string, request
 from plaid.model.country_code import CountryCode
 from plaid.model.institutions_get_by_id_request import InstitutionsGetByIdRequest
@@ -37,15 +37,15 @@ def _load_json(filename):
     path = os.path.join(get_records_dir(), filename)
     if not os.path.exists(path):
         return {}
-    with open(path, 'r') as f:
-        return json.load(f)
+    with open(path, 'rb') as f:
+        return msgspec.json.decode(f.read())
 
 
 def _save_json(filename, data):
     os.makedirs(get_records_dir(), exist_ok=True)
     path = os.path.join(get_records_dir(), filename)
-    with open(path, 'w') as f:
-        json.dump(data, f)
+    with open(path, 'wb') as f:
+        f.write(msgspec.json.encode(data))
 
 
 def load_tokens():

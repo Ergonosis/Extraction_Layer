@@ -7,6 +7,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
+import msgspec
+
 from src.billing.meters import Meter
 from src.billing.settings import (
     portal_base_url,
@@ -230,10 +232,8 @@ class MockStripeAdapter:
         return {'id': f'mock_re_{invoice_id}', 'status': 'succeeded', 'mock': True}
 
     def construct_webhook_event(self, payload: bytes, sig_header: str) -> Any:
-        import json
-
         _ = sig_header
-        data = json.loads(payload.decode('utf-8') or '{}')
+        data = msgspec.json.decode(payload or b'{}')
         return data
 
     def resolve_payment_method_id(

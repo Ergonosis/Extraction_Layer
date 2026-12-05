@@ -19,11 +19,12 @@ Never prints access tokens.
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import subprocess
 import sys
 from pathlib import Path
+
+import msgspec
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -43,7 +44,7 @@ def _preview_export(path: Path, *, max_tx: int) -> None:
         print(f'\nFile not found on disk: {path}')
         return
 
-    data = json.loads(path.read_text(encoding='utf-8'))
+    data = msgspec.json.decode(path.read_bytes())
     accounts = data.get('accounts') or []
     transactions = data.get('transactions') or []
     item = data.get('item') or {}
@@ -167,7 +168,8 @@ def main() -> int:
     resp = client.post('/api/plaid/export', json=body or {}, headers={'X-CSRF-Token': csrf})
     payload = resp.get_json(silent=True) or {}
     if resp.status_code != 200:
-        print(f'Export failed: HTTP {resp.status_code}\n{json.dumps(payload, indent=2)}', file=sys.stderr)
+        detail = msgspec.json.format(msgspec.json.encode(payload), indent=2).decode('utf-8')
+        print(f'Export failed: HTTP {resp.status_code}\n{detail}', file=sys.stderr)
         if resp.status_code == 401:
             print('Hint: status may be reauth_required — reconnect Plaid in the portal.', file=sys.stderr)
         return 1
@@ -185,7 +187,7 @@ def main() -> int:
     out_dir = REPO_ROOT / 'records'
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / Path(filename).name
-    path.write_text(json.dumps(export_body, indent=2), encoding='utf-8')
+    path.write_bytes(msgspec.json.format(msgspec.json.encode(export_body), indent=2))
     print(f'Wrote local copy: {path}')
 
     _preview_export(path, max_tx=args.max_tx)
