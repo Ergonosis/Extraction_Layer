@@ -1,23 +1,24 @@
-"""Flask JSON operations backed by orjson."""
-
 from typing import Any
 
-import orjson
+import msgspec
 from flask.json.provider import DefaultJSONProvider
 
 
-class OrjsonProvider(DefaultJSONProvider):
+class MsgspecProvider(DefaultJSONProvider):
     ensure_ascii = False
     sort_keys = False
 
     def dumps(self, obj: Any, **kwargs: Any) -> str:
-        option = kwargs.pop('option', 0) | orjson.OPT_PASSTHROUGH_DATETIME
-        if kwargs.pop('sort_keys', self.sort_keys):
-            option |= orjson.OPT_SORT_KEYS
-        if kwargs.pop('indent', None) is not None:
-            option |= orjson.OPT_INDENT_2
+        default = kwargs.pop('default', self.default)
+
+        order = 'sorted' if kwargs.pop('sort_keys', self.sort_keys) else None
+        indent = kwargs.pop('indent', None)
         kwargs.pop('separators', None)
-        return orjson.dumps(obj, default=kwargs.pop('default', self.default), option=option, **kwargs).decode('utf-8')
+        encoded = msgspec.json.encode(obj, enc_hook=default, order=order, **kwargs)
+
+        if indent is not None:
+            encoded = msgspec.json.format(encoded, indent=2)
+        return encoded.decode('utf-8')
 
     def loads(self, s: str | bytes, **kwargs: Any) -> Any:
-        return orjson.loads(s, **kwargs)
+        return msgspec.json.decode(s, **kwargs)

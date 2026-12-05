@@ -17,7 +17,7 @@ dependencies = [
     "gunicorn~=27.0",
     "lxml~=6.2",
     "msal~=1.39",
-    "orjson~=3.13",
+    "msgspec~=0.23",
     "plaid-python~=47.0",
     "psycopg[binary]>=3.3.9,<4",
     "python-dotenv==1.2.4",

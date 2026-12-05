@@ -13,7 +13,7 @@ from werkzeug.exceptions import HTTPException
 
 from src.api.config import Config
 from src.api.extensions import db, migrate
-from src.api.json_provider import OrjsonProvider
+from src.api.json_provider import MsgspecProvider
 from src.api.middleware import register_security_middleware
 from src.api.rate_limit import init_limiter, limiter
 from src.env import load_env
@@ -96,7 +96,7 @@ def _register_error_handlers(app: Flask) -> None:
 def create_app(config_class=Config):
     """Create and configure the Flask application."""
     app = Flask(__name__)
-    app.json = OrjsonProvider(app)
+    app.json = MsgspecProvider(app)
     app.config.from_object(config_class)
     # Never enable Flask interactive debugger in this app factory.
     app.config['DEBUG'] = False
