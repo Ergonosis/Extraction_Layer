@@ -2,11 +2,12 @@ name: Deploy Extraction Portal (Frontend)
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
     paths:
       - 'portal/**'
       - 'firebase.json'
-      - '.firebaserc'
+      - '.env'
       - '.env.dev'
       - '.github/workflows/deploy-portal-frontend.yaml'
   workflow_dispatch:
@@ -50,7 +51,7 @@ jobs:
           echo "SLACK_MEMBER_ID=$slack_member_id" >> "$GITHUB_ENV"
 
       - name: Load environment
-        run: grep -v '^#' .env.dev | grep -v '^[[:space:]]*$' >> "$GITHUB_ENV"
+        run: grep -h -v '^#' .env .env.dev | grep -v '^[[:space:]]*$' >> "$GITHUB_ENV"
 
       - name: Auth GitHub Actions with GCP
         uses: google-github-actions/auth@v3

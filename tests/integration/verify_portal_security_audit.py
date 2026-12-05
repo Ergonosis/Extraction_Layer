@@ -8,12 +8,13 @@ Requires Postgres; Redis only for the explicit Redis backend. External IdP/Plaid
 
 from __future__ import annotations
 
-import json
 import os
 import sys
 import uuid
 from pathlib import Path
 from unittest.mock import patch
+
+import msgspec
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -54,7 +55,7 @@ def _csrf(client) -> str:
 
 
 def _assert_no_secrets(payload: object, *extra: str) -> None:
-    blob = json.dumps(payload, default=str).lower()
+    blob = msgspec.json.encode(payload, enc_hook=str).decode('utf-8').lower()
     needles = [
         'access_token',
         'refresh_token',
@@ -76,6 +77,7 @@ def main() -> int:
     from src.api.config import Config
     from src.api.extensions import db
     from src.api.models import Organization, User
+    from src.env import env_config
 
     step('Cookie / session config')
     if not Config.SESSION_COOKIE_HTTPONLY:
@@ -93,17 +95,16 @@ def main() -> int:
             self.config = cfg
 
     try:
-        _assert_production_secrets(
-            FakeApp(
-                {
-                    'FLASK_ENV': 'production',
-                    'SECRET_KEY': 'dev-only-change-me',
-                    'EXTRACTION_PORTAL_FERNET_KEY': '',
-                    'USE_GCP_SECRETS': False,
-                    'SESSION_COOKIE_SECURE': False,
-                }
+        with patch.dict(env_config, {'FLASK_ENV': 'production'}):
+            _assert_production_secrets(
+                FakeApp(
+                    {
+                        'SECRET_KEY': 'dev-only-change-me',
+                        'EXTRACTION_PORTAL_FERNET_KEY': '',
+                        'SESSION_COOKIE_SECURE': False,
+                    }
+                )
             )
-        )
         fail('expected production assert to raise')
     except RuntimeError:
         ok('production secrets guard raises on defaults')
@@ -186,7 +187,7 @@ def main() -> int:
     if boom.status_code != 500:
         fail(f'expected 500, got {boom.status_code}')
     body = boom.get_json() or {}
-    blob = json.dumps(body).lower()
+    blob = msgspec.json.encode(body).decode('utf-8').lower()
     if 'secret_path' in blob or 'fernet' in blob or 'traceback' in blob or 'c:/' in blob:
         fail(f'500 response leaked details: {body}')
     if body.get('error') != 'Internal server error':

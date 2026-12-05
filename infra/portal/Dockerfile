@@ -9,7 +9,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     UV_PYTHON_DOWNLOADS=never \
     PATH="/app/.venv/bin:$PATH" \
     PORT=8080 \
-    FLASK_APP=src.api.app:create_app
+    FLASK_APP=src.api.app:create_app \
+    FLASK_ENV=production
 
 WORKDIR /app
 
@@ -19,6 +20,8 @@ RUN uv sync --locked --no-dev --no-install-project
 
 COPY src ./src
 COPY migrations ./migrations
+COPY .env ./.env
+COPY .env.prod ./.env.prod
 
 RUN useradd --create-home --uid 10001 appuser \
     && chown -R appuser:appuser /app

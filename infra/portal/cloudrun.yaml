@@ -23,35 +23,31 @@ spec:
       containers:
         # GitHub Actions replaces this mutable placeholder with an immutable digest.
         - name: api
-          image: us-central1-docker.pkg.dev/auspicious-silo-492102-j6/extraction-portal/extraction-portal:latest
+          image: __DOCKER_IMAGE_NAME_PLACEHOLDER__:latest
           ports:
             - name: http1
               containerPort: 8080
           env:
-            - name: FLASK_ENV
-              value: production
-            - name: USE_GCP_SECRETS
-              value: 'true'
-            - name: GCP_PROJECT_ID
-              value: auspicious-silo-492102-j6
-            - name: ENABLE_DEV_LOGIN
-              value: 'false'
-            - name: SESSION_COOKIE_SECURE
-              value: 'true'
-            - name: SESSION_COOKIE_NAME
-              value: __session
-            - name: PORTAL_URL
-              value: https://ergonosis-extraction-portal.web.app
-            - name: PORTAL_POST_LOGIN_PATH
-              value: /connections
-            - name: CORS_ORIGINS
-              value: https://ergonosis-extraction-portal.web.app
-            - name: MS_REDIRECT_URI
-              value: https://ergonosis-extraction-portal.web.app/api/auth/callback
-            - name: MS_GRAPH_REDIRECT_URI
-              value: https://ergonosis-extraction-portal.web.app/api/msgraph/callback
-            - name: MS_AUTHORITY
-              value: https://login.microsoftonline.com/organizations
+            - name: EXTRACTION_PORTAL_FLASK_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: EXTRACTION_PORTAL_FLASK_SECRET_KEY
+                  key: latest
+            - name: EXTRACTION_PORTAL_FERNET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: EXTRACTION_PORTAL_FERNET_KEY
+                  key: latest
+            - name: MSGRAPH_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: MSGRAPH_CLIENT_SECRET
+                  key: latest
+            - name: PLAID_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: PLAID_SECRET
+                  key: latest
             - name: PLAID_ENV
               valueFrom:
                 secretKeyRef:
@@ -62,26 +58,26 @@ spec:
                 secretKeyRef:
                   name: EXTRACTION_PORTAL_DATABASE_URL
                   key: latest
-            - name: SESSION_BACKEND
-              value: sqlalchemy
-            - name: RATELIMIT_STORAGE_BACKEND
-              value: sqlalchemy
-            - name: DB_POOL_SIZE
-              value: '2'
-            - name: DB_MAX_OVERFLOW
-              value: '1'
-            - name: MSGRAPH_CLIENT_ID
-              valueFrom:
-                secretKeyRef:
-                  name: MSGRAPH_CLIENT_ID
-                  key: latest
             - name: PLAID_CLIENT_ID
               valueFrom:
                 secretKeyRef:
                   name: PLAID_CLIENT_ID
                   key: latest
-            - name: REDIS_URL
-              value: ''
+            - name: STRIPE_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: STRIPE_SECRET_KEY
+                  key: latest
+            - name: STRIPE_WEBHOOK_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: STRIPE_WEBHOOK_SECRET
+                  key: latest
+            - name: EXTRACTION_PORTAL_BILLING_SMTP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: EXTRACTION_PORTAL_BILLING_SMTP_PASSWORD
+                  key: latest
           volumeMounts:
             - name: sql-socket
               mountPath: /cloudsql

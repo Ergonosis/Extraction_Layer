@@ -8,12 +8,13 @@ Requires Postgres (5434); Redis only for the explicit Redis backend. External Pl
 
 from __future__ import annotations
 
-import json
 import os
 import sys
 import uuid
 from pathlib import Path
 from unittest.mock import MagicMock, patch
+
+import msgspec
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -52,7 +53,7 @@ def _csrf(client) -> str:
 
 
 def _assert_no_secrets(payload: object) -> None:
-    blob = json.dumps(payload, default=str).lower()
+    blob = msgspec.json.encode(payload, enc_hook=str).decode('utf-8').lower()
     for needle in ('access-secret', 'refresh-secret', 'access_token', 'refresh_token', 'access-seed', 'refresh-seed'):
         if needle in blob:
             fail(f'response leaked secret material containing {needle!r}')
@@ -136,7 +137,7 @@ def main() -> int:
 
         def _fake_fetch_and_store(*_args, **kwargs):
             out = Path(kwargs['output_dir']) / 'verify_export.json'
-            out.write_text(json.dumps({'transactions': [{'id': 't1'}], 'accounts': []}), encoding='utf-8')
+            out.write_bytes(msgspec.json.encode({'transactions': [{'id': 't1'}], 'accounts': []}))
             return str(out)
 
         with patch('src.api.plaid_bp.service.fetch_and_store', side_effect=_fake_fetch_and_store) as loader:

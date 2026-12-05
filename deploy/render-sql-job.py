@@ -7,15 +7,8 @@ import os
 def job_spec(name, image, instance, service_account):
     secrets = ['EXTRACTION_PORTAL_FLASK_SECRET_KEY', 'EXTRACTION_PORTAL_FERNET_KEY', 'EXTRACTION_PORTAL_DATABASE_URL']
     env = {
-        'FLASK_APP': 'src.api.app:create_app',
-        'FLASK_ENV': 'production',
-        'USE_GCP_SECRETS': 'true',
-        'GCP_PROJECT_ID': os.environ['GCP_PROJECT_ID'],
-        'ENABLE_DEV_LOGIN': 'false',
-        'SESSION_COOKIE_SECURE': 'true',
-        'SESSION_COOKIE_NAME': '__session',
-        'SESSION_BACKEND': 'sqlalchemy',
-        'RATELIMIT_STORAGE_BACKEND': 'sqlalchemy',
+        # Shared production settings are bundled in the API image's .env.
+        # A single migration task needs a smaller pool than the API workers.
         'DB_POOL_SIZE': '1',
         'DB_MAX_OVERFLOW': '0',
     }

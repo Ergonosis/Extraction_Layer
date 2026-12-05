@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-import msal
 from flask import current_app
 
 
-def build_msal_app() -> msal.ConfidentialClientApplication:
+def build_msal_app():
+    import msal
+
     client_id = current_app.config.get('MSGRAPH_CLIENT_ID') or ''
     client_secret = current_app.config.get('MSGRAPH_CLIENT_SECRET') or ''
     authority = current_app.config.get('MS_AUTHORITY') or ('https://login.microsoftonline.com/organizations')

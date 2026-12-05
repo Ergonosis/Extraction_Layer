@@ -1,8 +1,9 @@
 """Functional tests: fetch_and_store with a mocked Plaid client (no network)."""
 
-import json
 from datetime import date
 from unittest.mock import MagicMock
+
+import msgspec
 
 from src.plaid.extractors.plaid_ext import fetch_and_store
 
@@ -35,8 +36,8 @@ def test_fetch_and_store_writes_filtered_export(tmp_path):
         output_dir=str(tmp_path),
     )
 
-    with open(path, encoding='utf-8') as export_file:
-        data = json.load(export_file)
+    with open(path, 'rb') as export_file:
+        data = msgspec.json.decode(export_file.read())
     assert [a['account_id'] for a in data['accounts']] == ['a1']
     assert [t['amount'] for t in data['transactions']] == [10]
     assert data['filters']['account_filter'] == 'Checking'
@@ -71,8 +72,8 @@ def test_fetch_and_store_multi_page_combines_transactions(tmp_path):
         output_dir=str(tmp_path),
     )
 
-    with open(path, encoding='utf-8') as export_file:
-        data = json.load(export_file)
+    with open(path, 'rb') as export_file:
+        data = msgspec.json.decode(export_file.read())
     assert [t['amount'] for t in data['transactions']] == [1, 2]
     assert data['accounts'] == [{'account_id': 'a1', 'name': 'Checking'}]
     assert data['item']['item_id'] == 'item-1'

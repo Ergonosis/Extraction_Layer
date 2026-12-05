@@ -33,6 +33,7 @@ def revocation_app():
         yield SimpleNamespace(app=app, interface=interface, db=db)
         db.session.remove()
         db.drop_all()
+        db.engine.dispose()
 
 
 def _raw_upsert():

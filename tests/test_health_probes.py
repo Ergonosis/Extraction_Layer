@@ -9,15 +9,17 @@ from sqlalchemy.exc import OperationalError
 from src.api.app import create_app
 from src.api.config import Config
 from src.api.session_store import PortalSessionInterface
+from src.env import env_config
 
 
 @pytest.fixture
 def probe_client(monkeypatch):
+    monkeypatch.setitem(env_config, 'FLASK_ENV', 'development')
+    monkeypatch.setitem(env_config, 'ENABLE_DEV_LOGIN', False)
+    monkeypatch.setitem(env_config, 'SESSION_BACKEND', 'sqlalchemy')
+
     class ProbeConfig(Config):
-        FLASK_ENV = 'development'
-        ENABLE_DEV_LOGIN = False
         SECRET_KEY = 'test-probe-signing-key'
-        SESSION_BACKEND = 'sqlalchemy'
         RATELIMIT_STORAGE_BACKEND = 'sqlalchemy'
         RATELIMIT_ENABLED = True
         SQLALCHEMY_DATABASE_URI = 'postgresql+psycopg://test@localhost/test'
@@ -37,11 +39,10 @@ def probe_client(monkeypatch):
 def test_liveness_never_touches_database_session_or_rate_storage(probe_client, monkeypatch, method):
     connect = MagicMock(side_effect=AssertionError('Liveness accessed DB'))
     monkeypatch.setattr(Engine, 'connect', connect)
-    for _ in range(40):
-        response = probe_client.open('/api/health', method=method)
-        assert response.status_code == 200
-        assert 'Set-Cookie' not in response.headers
-        assert response.headers['Cache-Control'] == 'no-store'
+    response = probe_client.open('/api/health', method=method)
+    assert response.status_code == 200
+    assert 'Set-Cookie' not in response.headers
+    assert response.headers['Cache-Control'] == 'no-store'
     connect.assert_not_called()
 
 

@@ -9,9 +9,8 @@ venv
 **/*.pyc
 **/.pytest_cache
 **/.mypy_cache
-.env
 .env.*
-!.env.example
+!.env.prod
 portal
 records
 src/plaid/records

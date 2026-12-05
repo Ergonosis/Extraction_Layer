@@ -1,15 +1,17 @@
 # Portal security notes
 
+Local Python commands require `FLASK_ENV=development`; set `export FLASK_ENV=development`
+in your shell first. Pytest sets it itself. The production image sets `FLASK_ENV=production`.
+
 ## Applying the schema (local)
 
 PostgreSQL must be running. Then from the repo root:
 
 ```bash
-set FLASK_APP=src.api.app:create_app
-flask db upgrade
+uv run flask --app src.api.app:create_app db upgrade
 ```
 
-Use `EXTRACTION_PORTAL_DATABASE_URL` in `.env` if needed. Local default is `postgresql://portal:portal@localhost:5434/portal` (Docker `extraction-portal-postgres`). Do not use ports 5432/5433. Production uses Cloud SQL.
+Use `EXTRACTION_PORTAL_DATABASE_URL` in the gitignored `.env.secret` if needed. Local default is `postgresql://portal:portal@localhost:5434/portal` (Docker `extraction-portal-postgres`). Do not use ports 5432/5433. Production uses Cloud SQL.
 
 ## Shared sessions and rate limits
 
@@ -26,7 +28,7 @@ tests before first launch; mock tests do not prove SQL atomicity.
 
 Redis remains an explicit fallback: select `redis` for the relevant backend and
 provide `REDIS_URL`. Never expose Redis publicly or silently use `memory://`.
-Production Firebase cookies use `SESSION_COOKIE_NAME=__session`.
+Session cookies always use the name `__session`, which Firebase Hosting forwards.
 
 ## Multi-organization tenancy (issue #30)
 
@@ -64,9 +66,9 @@ Production checklist for multi-instance scale:
 
 - [ ] `EXTRACTION_PORTAL_DATABASE_URL` points at Cloud SQL (business data, sessions, rate limits)
 - [ ] Both backends use PostgreSQL, or an explicitly configured Redis fallback
-- [ ] `SESSION_COOKIE_NAME=__session` and API responses use `Cache-Control: no-store`
+- [ ] Session cookie name is `__session` and API responses use `Cache-Control: no-store`
 - [ ] Connection pool caps fit the database budget
-- [ ] Secrets via Secret Manager (`USE_GCP_SECRETS=true`)
+- [ ] Cloud Run injects secrets through the YAML `secretKeyRef` bindings
 - [ ] `MS_TENANT_ALLOWLIST` set if you must restrict which companies can sign in
 
 ```bash
@@ -90,9 +92,9 @@ App-layer cookies/CSRF/rate limits/Fernet are covered by #20 / #28. This section
 | Cloud SQL   | Private IP **or** Unix socket via Cloud SQL connector: `postgresql://USER:PASS@/DB?host=/cloudsql/PROJECT:REGION:INSTANCE` |
 | Memorystore | Private VPC IP, e.g. `redis://10.x.x.x:6379/0` (enable AUTH when available); **not** a public `:6379`                      |
 | Cloud Run   | Built-in Cloud SQL socket; private networking is needed only for private SQL or optional Redis                             |
-| Secrets     | `USE_GCP_SECRETS=true`, runtime SA with `roles/secretmanager.secretAccessor` + `roles/cloudsql.client` only                |
+| Secrets     | Cloud Run `secretKeyRef` injection, runtime SA with `roles/secretmanager.secretAccessor` + `roles/cloudsql.client` only    |
 
-TLS terminates at Cloud Run / HTTPS load balancer. Production boot requires `SESSION_COOKIE_SECURE=true` (see `src/api/app.py`). Never set `ENABLE_DEV_LOGIN` in production.
+TLS terminates at Cloud Run / HTTPS load balancer. `FLASK_ENV=production` automatically enables Secure cookies, which the production boot guard checks (see `src/api/app.py`). Never set `ENABLE_DEV_LOGIN` in production.
 
 ### Content-Security-Policy (SPA)
 
@@ -143,16 +145,17 @@ Mutating requests (`POST` / `PUT` / `DELETE` / `PATCH`) must send header `X-CSRF
 ## Session cookies
 
 - `HttpOnly`, `SameSite=Lax`
-- `Secure` defaults to on only when `FLASK_ENV=production` (override with `SESSION_COOKIE_SECURE`)
+- Cookie name: `__session`
+- `Secure` is on exactly when `FLASK_ENV=production`
 - Lifetime: 8 hours
 
 ## Loading secrets from GCP
 
-Set `USE_GCP_SECRETS=true` and `GCP_PROJECT_ID=...`. Then `SECRET_KEY`, `EXTRACTION_PORTAL_FERNET_KEY`, and other secrets can be loaded from Secret Manager (`SECRET_KEY_SECRET_ID` overrides the secret name). Locally, keep using `.env`.
+Cloud Run injects secrets through the `secretKeyRef` bindings in `infra/portal/cloudrun.yaml`. Application code reads the resulting environment variables and does not call Secret Manager. Flask's `SECRET_KEY` reads `EXTRACTION_PORTAL_FLASK_SECRET_KEY`. The migration Job injects Flask, Fernet, and database secrets through `deploy/render-sql-job.py`.Locally, keep credentials in the gitignored `.env.secret`; `.env`, `.env.prod`, and `.env.dev` contain only non-secret settings.
 
 ## Fernet key (`EXTRACTION_PORTAL_FERNET_KEY`)
 
-Plaid and Microsoft Graph tokens are encrypted at rest with Fernet (symmetric AES). The key lives in **Google Cloud Secret Manager** in production. Local development may use a `.env` value; that is not acceptable in production.
+Plaid and Microsoft Graph tokens are encrypted at rest with Fernet (symmetric AES). The key lives in **Google Cloud Secret Manager** in production. Local development may use a `.env.secret` value; that is not acceptable in production.
 
 Generate a key:
 
@@ -160,7 +163,7 @@ Generate a key:
 python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 ```
 
-Store the output in Secret Manager (and locally in `.env` for dev only). Never commit the key. Never log plaintext tokens or the key.
+Store the output in Secret Manager (and locally in `.env.secret` for dev only). Never commit the key. Never log plaintext tokens or the key.
 
 ## Rotating `EXTRACTION_PORTAL_FERNET_KEY`
 
@@ -185,7 +188,7 @@ uv run python -m scripts.rotate_fernet_keys --apply
 
 1. Store the new key in Secret Manager; keep the old version readable.
 2. Run `--dry-run`, then `--apply` against the DB.
-3. Point the app `EXTRACTION_PORTAL_FERNET_KEY` at the new key; set `EXTRACTION_PORTAL_FERNET_PREVIOUS_KEYS` to the old key briefly.
+3. Configure `EXTRACTION_PORTAL_FERNET_KEY` to reference the new key; set `EXTRACTION_PORTAL_FERNET_PREVIOUS_KEYS` to the old key briefly, then deploy a new Cloud Run revision so instances receive the updated environment.
 4. Confirm a sample `decrypt_token` / status refresh succeeds.
 5. Clear `EXTRACTION_PORTAL_FERNET_PREVIOUS_KEYS` and disable the old Secret Manager version.
 
@@ -193,7 +196,7 @@ If the only copy of `EXTRACTION_PORTAL_FERNET_KEY` is lost, stored tokens cannot
 
 ## Flask `SECRET_KEY`
 
-Used to sign sessions. Load from Secret Manager in production. Rotating it invalidates existing sessions (users sign in again). That is expected.
+Used to sign sessions. Cloud Run injects it from Secret Manager in production. After rotating the secret, deploy a new revision to refresh the environment. Rotating it invalidates existing sessions (users sign in again). That is expected.
 
 ## Microsoft Entra SSO (portal login)
 
@@ -264,7 +267,7 @@ One development escape lets you use the portal without Microsoft SSO:
 
 ### `ENABLE_DEV_LOGIN` (real session, no Entra)
 
-In repo-root `.env` (local only):
+In repo-root `.env.dev` (local only):
 
 ```env
 FLASK_ENV=development
@@ -319,11 +322,11 @@ Verified locally with `uv run python -m tests.integration.verify_portal_security
 
 ### Encryption / secrets
 
-| Check                                       | Status                                                                                                                        |
-| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| No endpoint returns tokens/secrets/keys     | Audited (`/auth/me`, integrations, exports)                                                                                   |
-| Production loads secrets via Secret Manager | Boot refuses production without `USE_GCP_SECRETS`, real `SECRET_KEY`, `EXTRACTION_PORTAL_FERNET_KEY`, `SESSION_COOKIE_SECURE` |
-| Fernet rotation dry-run                     | `scripts/rotate_fernet_keys.py` + `EXTRACTION_PORTAL_FERNET_PREVIOUS_KEYS`                                                    |
+| Check                                         | Status                                                                                                     |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| No endpoint returns tokens/secrets/keys       | Audited (`/auth/me`, integrations, exports)                                                                |
+| Cloud Run injects secrets from Secret Manager | Boot refuses production without real `SECRET_KEY`, `EXTRACTION_PORTAL_FERNET_KEY`, `SESSION_COOKIE_SECURE` |
+| Fernet rotation dry-run                       | `scripts/rotate_fernet_keys.py` + `EXTRACTION_PORTAL_FERNET_PREVIOUS_KEYS`                                 |
 
 ### Response security
 
@@ -353,5 +356,5 @@ Use final names directly for environment variables and Secret Manager IDs:
 `EXTRACTION_PORTAL_DATABASE_URL`, `MSGRAPH_CLIENT_SECRET`, `PLAID_SECRET`.
 There are no *_SECRET_ID or *_SECRET override variables. Client IDs use
 MSGRAPH_CLIENT_ID and PLAID_CLIENT_ID. Flask's required SECRET_KEY config
-reads EXTRACTION_PORTAL_FLASK_SECRET_KEY. Existing local .env files must adopt
+reads EXTRACTION_PORTAL_FLASK_SECRET_KEY. Existing local .env.secret files must adopt
 these names; old aliases are not supported. Shared cloud credentials are unchanged.

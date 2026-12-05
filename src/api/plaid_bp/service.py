@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-import json
 import logging
 import tempfile
 from datetime import UTC, date, datetime
 from pathlib import Path
 
+import msgspec
 from plaid.exceptions import ApiException
 from plaid.model.country_code import CountryCode
 from plaid.model.institutions_get_by_id_request import InstitutionsGetByIdRequest
@@ -66,7 +66,7 @@ def _validate_public_token(public_token: object) -> str:
 
 def _plaid_error_code(exc: ApiException) -> str | None:
     try:
-        body = json.loads(exc.body) if isinstance(exc.body, str) else (exc.body or {})
+        body = msgspec.json.decode(exc.body) if isinstance(exc.body, str) else (exc.body or {})
         code = body.get('error_code')
         return str(code) if code else None
     except Exception:
@@ -298,6 +298,14 @@ def run_export(
 
     Never returns or logs the access token.
     """
+    from src.billing.entitlement import EntitlementError
+    from src.billing.hooks import record_export_usage, require_entitled
+
+    try:
+        require_entitled(organization_id)
+    except EntitlementError as exc:
+        raise PlaidServiceError('Billing access suspended for this organization', status_code=403) from exc
+
     integration = _plaid_integration(user_id=user_id, organization_id=organization_id)
     cred = integration.plaid_credential
     if cred is None or integration.status not in ('connected', 'reauth_required'):
@@ -332,7 +340,7 @@ def run_export(
                 output_dir=tmp_dir,
             )
             path = Path(file_path)
-            export_payload = json.loads(path.read_text(encoding='utf-8'))
+            export_payload = msgspec.json.decode(path.read_bytes())
             filename = path.name
     except RuntimeError as exc:
         raise PlaidServiceError(str(exc), status_code=503) from exc
@@ -352,6 +360,7 @@ def run_export(
         raise PlaidServiceError('Plaid export failed', status_code=502) from exc
 
     audit('plaid.export', user_id=user_id, organization_id=organization_id, item_id=cred.item_id, filename=filename)
+    record_export_usage(organization_id, source='plaid')
     return {
         'filename': filename,
         'item_id': cred.item_id,

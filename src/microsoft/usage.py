@@ -1,10 +1,9 @@
 import os
 
-from dotenv import load_dotenv
-
+from src.env import load_env
 from src.microsoft.ms_graph_email_client import fetch_user_emails
 
-load_dotenv()  # loads variables from .env
+load_env()
 
 emails = fetch_user_emails(
     client_id=os.environ['MSGRAPH_CLIENT_ID'],
