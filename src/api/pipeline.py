@@ -6,16 +6,12 @@ from http import HTTPMethod, HTTPStatus
 from typing import Any, Literal, overload
 from uuid import UUID
 
-import google.auth
 import structlog
 from flask import Blueprint, jsonify, session
-from google.auth.exceptions import GoogleAuthError
-from google.auth.transport.requests import AuthorizedSession
-from requests.exceptions import HTTPError, RequestException, Timeout
 
 from src.api.auth.decorators import login_required
 from src.api.rate_limit import query_limit, strict_mutation_limit
-from src.api.upload import env_config
+from src.env import env_config
 from src.log_events import LogEvent
 from src.logger import logger
 
@@ -61,6 +57,11 @@ def _erg_full_pipeline_handler(method: Literal[HTTPMethod.GET], execution_id: UU
 
 
 def _erg_full_pipeline_handler(method: HTTPMethod, execution_id: UUID | None = None) -> tuple[dict[str, Any], int]:
+    import google.auth
+    from google.auth.exceptions import GoogleAuthError
+    from google.auth.transport.requests import AuthorizedSession
+    from requests.exceptions import HTTPError, RequestException, Timeout
+
     curr_user = str(session['user_id'])
     curr_org = str(session['organization_id'])
 

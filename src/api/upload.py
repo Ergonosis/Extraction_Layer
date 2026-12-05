@@ -11,7 +11,6 @@ from typing import Any
 import msgspec
 import structlog
 from flask import Blueprint, jsonify, request, session
-from google.cloud import storage
 
 from src.api.auth.decorators import login_required
 from src.api.rate_limit import strict_mutation_limit
@@ -101,6 +100,8 @@ def _validate_csv(content: bytes, csv_spec: _CsvSpec) -> int:
 
 
 def _store_csv(content: bytes, blob_path: str, *, csv_type: str, filename: str, user: str, row_count: int) -> str:
+    from google.cloud import storage
+
     bucket = storage.Client().bucket(_GCS_BUCKET)  # pyright: ignore[reportUnknownMemberType]
     bucket.blob(blob_path).upload_from_string(  # pyright: ignore[reportUnknownMemberType]
         content, content_type='text/csv', timeout=_GCS_TIMEOUT_SECONDS

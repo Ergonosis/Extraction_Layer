@@ -50,6 +50,8 @@ def test_validate_csv_raises_error_with_original_cause(
 
 @pytest.fixture
 def upload_client(monkeypatch: pytest.MonkeyPatch) -> UploadClient:
+    from google.cloud import storage as gcs_storage
+
     class UploadConfig(Config):
         FLASK_ENV = 'development'
         SECRET_KEY = 'test-signing-key'
@@ -64,7 +66,7 @@ def upload_client(monkeypatch: pytest.MonkeyPatch) -> UploadClient:
     app.session_interface = SecureCookieSessionInterface()
     monkeypatch.setattr(db.session, 'get', MagicMock(return_value=SimpleNamespace(organization_id=2)))
     storage = MagicMock()
-    monkeypatch.setattr(upload.storage, 'Client', storage)
+    monkeypatch.setattr(gcs_storage, 'Client', storage)
     return app.test_client(), storage
 
 

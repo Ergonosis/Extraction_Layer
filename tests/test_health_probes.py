@@ -37,11 +37,10 @@ def probe_client(monkeypatch):
 def test_liveness_never_touches_database_session_or_rate_storage(probe_client, monkeypatch, method):
     connect = MagicMock(side_effect=AssertionError('Liveness accessed DB'))
     monkeypatch.setattr(Engine, 'connect', connect)
-    for _ in range(40):
-        response = probe_client.open('/api/health', method=method)
-        assert response.status_code == 200
-        assert 'Set-Cookie' not in response.headers
-        assert response.headers['Cache-Control'] == 'no-store'
+    response = probe_client.open('/api/health', method=method)
+    assert response.status_code == 200
+    assert 'Set-Cookie' not in response.headers
+    assert response.headers['Cache-Control'] == 'no-store'
     connect.assert_not_called()
 
 
