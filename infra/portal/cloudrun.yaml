@@ -38,10 +38,10 @@ spec:
                 secretKeyRef:
                   name: EXTRACTION_PORTAL_FERNET_KEY
                   key: latest
-            - name: MSGRAPH_CLIENT_SECRET
+            - name: EXTRACTION_PORTAL_MSGRAPH_CLIENT_SECRET
               valueFrom:
                 secretKeyRef:
-                  name: MSGRAPH_CLIENT_SECRET
+                  name: EXTRACTION_PORTAL_MSGRAPH_CLIENT_SECRET
                   key: latest
             - name: PLAID_SECRET
               valueFrom:

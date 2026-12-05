@@ -42,7 +42,7 @@ The portal uses **shared-schema** tenancy: one Cloud SQL / Postgres database, ev
 | Signed-in person (`oid` claim)       | `users` row scoped by `(organization_id, ms_oid)`                                 |
 | Plaid / MS Graph connection          | `integrations` row per `(user_id, provider)`, also stamped with `organization_id` |
 
-SSO (`complete_sso_login`) finds or creates the org from `tid`, then finds or creates the user in that org. The session stores only `user_id` and `organization_id`. Portal SSO authority is `https://login.microsoftonline.com/organizations` — **not** a single `MSGRAPH_TENANT_ID`. Optional `MS_TENANT_ALLOWLIST` restricts which Entra tenants may sign in.
+SSO (`complete_sso_login`) finds or creates the org from `tid`, then finds or creates the user in that org. The session stores only `user_id` and `organization_id`. Portal SSO authority is `https://login.microsoftonline.com/organizations` — **not** a single `EXTRACTION_PORTAL_MSGRAPH_TENANT_ID`. Optional `MS_TENANT_ALLOWLIST` restricts which Entra tenants may sign in.
 
 ### Isolation rules
 
@@ -202,12 +202,12 @@ Used to sign sessions. Cloud Run injects it from Secret Manager in production. A
 
 Register a **multi-tenant** app registration in Entra ID (“Accounts in any organizational directory”).
 
-Redirect URI (web): `http://localhost:5175/api/auth/callback` for local portal + Vite `/api` proxy (so the session cookie is set on the SPA origin). Override with `MS_REDIRECT_URI` in production. Portal Vite uses port **5175** (`strictPort`) to avoid clashing with other apps on 5173.
+Set `MS_REDIRECT_API_PATH` and `MS_GRAPH_REDIRECT_API_PATH` in the root `.env`. The API prepends `PORTAL_URL` from `.env.dev` or `.env.prod` to both paths. Register the resulting full URLs in Entra. Locally, the SSO redirect is `http://localhost:5175/api/auth/callback` through the Vite `/api` proxy, so the session cookie is set on the SPA origin. Portal Vite uses port **5175** (`strictPort`) to avoid clashing with other apps on 5173.
 
 Required app env vars:
 
-- `MSGRAPH_CLIENT_ID`
-- `MSGRAPH_CLIENT_SECRET` (Secret Manager in production)
+- `EXTRACTION_PORTAL_MSGRAPH_CLIENT_ID` (loaded from the root `.env`, not Secret Manager)
+- `EXTRACTION_PORTAL_MSGRAPH_CLIENT_SECRET` (Secret Manager in production)
 - Optional: `MS_TENANT_ALLOWLIST` (comma-separated tenant IDs; empty = allow any org tenant)
 - Optional: `PORTAL_URL` (default `http://localhost:5175`), `PORTAL_POST_LOGIN_PATH` (default `/connections`)
 
@@ -236,7 +236,7 @@ uv run python -m tests.integration.verify_portal_plaid
 - `GET /callback` (5/min) exchanges the auth code; Fernet-encrypts access + refresh tokens before DB write; upserts `ms_graph_permissions`.
 - `POST /disconnect` (5/min) deletes credentials **without decrypting** and clears permissions. CSRF required.
 - `GET /status` (15/min) refreshes via MSAL; re-encrypts rotated tokens; sets `reauth_required` on failure. Never returns tokens.
-- Register `MS_GRAPH_REDIRECT_URI` (default `http://localhost:5175/api/msgraph/callback`) in the Entra app.
+- Register the full Graph redirect URL (`PORTAL_URL` + the `MS_GRAPH_REDIRECT_API_PATH` path) in the Entra app; locally this is `http://localhost:5175/api/msgraph/callback`.
 
 ```bash
 uv run python -m tests.integration.verify_portal_msgraph
@@ -351,10 +351,14 @@ uv run python -m tests.integration.verify_portal_security_audit
 
 ## Secret naming
 
-Use final names directly for environment variables and Secret Manager IDs:
+Use these environment variable names:
 `EXTRACTION_PORTAL_FLASK_SECRET_KEY`, `EXTRACTION_PORTAL_FERNET_KEY`,
-`EXTRACTION_PORTAL_DATABASE_URL`, `MSGRAPH_CLIENT_SECRET`, `PLAID_SECRET`.
+`EXTRACTION_PORTAL_DATABASE_URL`, `EXTRACTION_PORTAL_MSGRAPH_CLIENT_SECRET`, `PLAID_SECRET`.
+Cloud Run injects `EXTRACTION_PORTAL_MSGRAPH_CLIENT_SECRET` from the dedicated
+Secret Manager with the same ID.
+`EXTRACTION_PORTAL_MSGRAPH_CLIENT_ID` is a non-secret setting loaded from the
+root `.env`; it is not read from Secret Manager.
 There are no *_SECRET_ID or *_SECRET override variables. Client IDs use
-MSGRAPH_CLIENT_ID and PLAID_CLIENT_ID. Flask's required SECRET_KEY config
+EXTRACTION_PORTAL_MSGRAPH_CLIENT_ID and PLAID_CLIENT_ID. Flask's required SECRET_KEY config
 reads EXTRACTION_PORTAL_FLASK_SECRET_KEY. Existing local .env.secret files must adopt
 these names; old aliases are not supported. Shared cloud credentials are unchanged.

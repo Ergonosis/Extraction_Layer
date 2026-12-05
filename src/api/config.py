@@ -27,24 +27,24 @@ class Config:
 
     # Microsoft Entra ID — multi-tenant SSO (issue #21)
     # Authority uses /organizations so any work/school tenant can sign in.
-    MSGRAPH_CLIENT_ID = os.getenv('MSGRAPH_CLIENT_ID')
-    MSGRAPH_CLIENT_SECRET = os.getenv('MSGRAPH_CLIENT_SECRET')
+    EXTRACTION_PORTAL_MSGRAPH_CLIENT_ID = os.getenv('EXTRACTION_PORTAL_MSGRAPH_CLIENT_ID')
+    EXTRACTION_PORTAL_MSGRAPH_CLIENT_SECRET = os.getenv('EXTRACTION_PORTAL_MSGRAPH_CLIENT_SECRET')
     # Optional / legacy: single-tenant Graph app scripts may still read this.
-    # Portal SSO does NOT use MSGRAPH_TENANT_ID as the login boundary — authority is
+    # Portal SSO does NOT use EXTRACTION_PORTAL_MSGRAPH_TENANT_ID as the login boundary — authority is
     # /organizations below, with optional MS_TENANT_ALLOWLIST.
-    MSGRAPH_TENANT_ID = os.getenv('MSGRAPH_TENANT_ID')
+    EXTRACTION_PORTAL_MSGRAPH_TENANT_ID = os.getenv('EXTRACTION_PORTAL_MSGRAPH_TENANT_ID')
     MS_AUTHORITY = os.environ['MS_AUTHORITY']
-    # Local default goes through the Vite proxy so the session cookie is set on the SPA origin.
-    MS_REDIRECT_URI = os.environ['MS_REDIRECT_URI']
+    # Both callbacks use the configured portal origin, including the local Vite proxy.
+    PORTAL_URL = os.environ['PORTAL_URL'].rstrip('/')
+    MS_REDIRECT_URI = PORTAL_URL + os.environ['MS_REDIRECT_API_PATH']
     # Separate redirect for Graph delegated consent (issue #25) — register in Entra.
-    MS_GRAPH_REDIRECT_URI = os.environ['MS_GRAPH_REDIRECT_URI']
+    MS_GRAPH_REDIRECT_URI = PORTAL_URL + os.environ['MS_GRAPH_REDIRECT_API_PATH']
     # Comma-separated Entra tenant IDs; empty = allow any organizational tenant
     MS_TENANT_ALLOWLIST: ClassVar[list[str]] = _env_list(os.getenv('MS_TENANT_ALLOWLIST'))
     # Do not pass openid/profile/offline_access — MSAL adds reserved OIDC scopes itself.
     MS_SSO_SCOPES: ClassVar[list[str]] = ['email']
 
     # Where the browser returns after successful SSO
-    PORTAL_URL = os.environ['PORTAL_URL'].rstrip('/')
     PORTAL_POST_LOGIN_PATH = os.environ['PORTAL_POST_LOGIN_PATH']
 
     # Stripe Billing — off by default (mock adapter). Set STRIPE_ENABLED=true + keys to go live/test.

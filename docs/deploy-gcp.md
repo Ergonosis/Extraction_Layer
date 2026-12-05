@@ -37,10 +37,11 @@ Create a **new** multi-tenant Microsoft Entra app registration used **only** by 
    - Local: `http://localhost:5175/api/auth/callback`, `http://localhost:5175/api/msgraph/callback`
 3. Delegated permissions (admin consent as required): `User.Read`, `Mail.Read`, `Calendars.Read`, `Files.Read`.
 4. Create a client secret for this Portal app only.
-5. Store Portal values in Secret Manager / env as `MSGRAPH_CLIENT_ID` and `MSGRAPH_CLIENT_SECRET` (Portal-specific versions — not the shared job credentials).
-6. Confirm `infra/portal/cloudrun.yaml` has:
-   - `MS_AUTHORITY=https://login.microsoftonline.com/organizations`
-   - `MS_REDIRECT_URI` / `MS_GRAPH_REDIRECT_URI` on the Hosting origin
+5. Set the non-secret `EXTRACTION_PORTAL_MSGRAPH_CLIENT_ID` in the root `.env`; it is not read from Secret Manager. Store the Portal client secret in the dedicated GCP Secret Manager ID `EXTRACTION_PORTAL_MSGRAPH_CLIENT_SECRET`; Cloud Run injects it as the environment variable of the same name. Leave the shared job secrets unchanged.
+6. Confirm the root `.env` has:
+   - `MS_AUTHORITY`
+   - `MS_REDIRECT_API_PATH`
+   - `MS_GRAPH_REDIRECT_API_PATH`
 7. Optional: `MS_TENANT_ALLOWLIST` for an explicit tenant allowlist.
 
 Acceptance: browser SSO, consent, optional tenant allowlist, and Graph connect succeed against the **Portal** app; shared job registration remains untouched.
@@ -51,7 +52,7 @@ Acceptance: browser SSO, consent, optional tenant allowlist, and Graph connect s
 2. **Artifact Registry** (Docker) for the API image.
 3. **Cloud SQL (Postgres)** private IP, Direct VPC egress from Cloud Run (no VPC Connector).
 4. **Runtime service account** with `secretmanager.secretAccessor` and `cloudsql.client`.
-5. **Secrets** in Secret Manager (Portal names): `EXTRACTION_PORTAL_FLASK_SECRET_KEY`, `EXTRACTION_PORTAL_FERNET_KEY`, `EXTRACTION_PORTAL_DATABASE_URL`, `MSGRAPH_CLIENT_ID`, `MSGRAPH_CLIENT_SECRET`, `PLAID_CLIENT_ID`, `PLAID_SECRET`, `PLAID_ENV`.
+5. **Secrets** in Secret Manager (Portal IDs): `EXTRACTION_PORTAL_FLASK_SECRET_KEY`, `EXTRACTION_PORTAL_FERNET_KEY`, `EXTRACTION_PORTAL_DATABASE_URL`, `EXTRACTION_PORTAL_MSGRAPH_CLIENT_SECRET`, `PLAID_CLIENT_ID`, `PLAID_SECRET`, `PLAID_ENV`.
 6. **Firebase:** use `GCP_PROJECT_ID` from `.env` with the deployment command's `--project` flag; keep `firebase.json` `run.serviceId` / `region` aligned with Cloud Run.
 7. **GitHub WIF** bindings for the repository (backend + Firebase deploy SA as configured in workflows).
 

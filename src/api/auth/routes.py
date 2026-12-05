@@ -43,9 +43,16 @@ def ping_mutation():
 @auth_login_limit
 def login():
     """Start Microsoft SSO: redirect browser to Entra authorize URL."""
-    if not current_app.config.get('MSGRAPH_CLIENT_ID') or not current_app.config.get('MSGRAPH_CLIENT_SECRET'):
+    if not current_app.config.get('EXTRACTION_PORTAL_MSGRAPH_CLIENT_ID') or not current_app.config.get(
+        'EXTRACTION_PORTAL_MSGRAPH_CLIENT_SECRET'
+    ):
         return (
-            jsonify({'error': 'SSO not configured', 'detail': 'Set MSGRAPH_CLIENT_ID and MSGRAPH_CLIENT_SECRET'}),
+            jsonify(
+                {
+                    'error': 'SSO not configured',
+                    'detail': 'Set EXTRACTION_PORTAL_MSGRAPH_CLIENT_ID and EXTRACTION_PORTAL_MSGRAPH_CLIENT_SECRET',
+                }
+            ),
             503,
         )
 
