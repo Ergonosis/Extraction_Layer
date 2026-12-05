@@ -1,6 +1,7 @@
 import os
 
 import pytest
+from coverage import Coverage
 
 os.environ['APP_ENV'] = 'dev'
 
@@ -11,6 +12,20 @@ os.environ['USE_GCP_SECRETS'] = 'false'
 os.environ.setdefault('PLAID_CLIENT_ID', 'test-client-id')
 os.environ.setdefault('PLAID_SECRET', 'test-secret')
 os.environ.setdefault('PLAID_ENV', 'sandbox')
+
+
+@pytest.fixture
+def disable_coverage(cov: Coverage | None, monkeypatch: pytest.MonkeyPatch):
+    if cov is not None:
+        cov.stop()
+        # Stopping parent coverage does not disable automatic child coverage.
+        monkeypatch.delenv('COVERAGE_PROCESS_CONFIG', raising=False)
+        monkeypatch.delenv('COVERAGE_PROCESS_START', raising=False)
+    try:
+        yield
+    finally:
+        if cov is not None:
+            cov.start()
 
 
 @pytest.fixture

@@ -8,6 +8,8 @@ from pathlib import Path
 import msgspec
 import pytest
 
+pytestmark = pytest.mark.usefixtures('disable_coverage')
+
 ROOT = Path(__file__).resolve().parents[1]
 
 

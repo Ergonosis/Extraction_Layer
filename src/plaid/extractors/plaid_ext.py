@@ -1,4 +1,3 @@
-from plaid.api import plaid_api
 from plaid.model.accounts_get_request import AccountsGetRequest
 from plaid.model.transactions_get_request import TransactionsGetRequest
 from plaid.model.transactions_get_request_options import TransactionsGetRequestOptions
@@ -18,6 +17,9 @@ from src.plaid.paths import get_records_dir
 
 class PlaidExtractor:
     def __init__(self, client_id, secret, env):
+        # lazy import to speed up unit test
+        from plaid.api import plaid_api
+
         host = plaid.Environment.Sandbox
         if env == 'development':
             host = plaid.Environment.Development

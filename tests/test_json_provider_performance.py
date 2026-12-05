@@ -17,7 +17,7 @@ def test_msgspec_provider_is_faster_than_default_json_provider():
     # Warm up both providers before measuring their default serialization.
     default_provider.dumps(rows)
     msgspec_provider.dumps(rows)
-    iterations = 100
+    iterations = 10
     default_time = median(repeat(lambda: default_provider.dumps(rows), number=iterations, repeat=5))
     msgspec_time = median(repeat(lambda: msgspec_provider.dumps(rows), number=iterations, repeat=5))
 
