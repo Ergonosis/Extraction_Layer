@@ -10,7 +10,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PATH="/app/.venv/bin:$PATH" \
     PORT=8080 \
     FLASK_APP=src.api.app:create_app \
-    APP_ENV=prod
+    FLASK_ENV=production
 
 WORKDIR /app
 

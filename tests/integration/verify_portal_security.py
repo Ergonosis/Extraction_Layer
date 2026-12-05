@@ -31,10 +31,10 @@ def fail(msg: str) -> None:
 
 
 def check_redis_container() -> None:
-    from src.api.config import Config
+    from src.env import env_config
 
     step('Shared-state backend readiness')
-    backend = (Config.SESSION_BACKEND or 'sqlalchemy').strip().lower()
+    backend = env_config['SESSION_BACKEND']
     if backend != 'redis':
         ok(f'SESSION_BACKEND={backend} (Redis container not required)')
         return
@@ -61,8 +61,9 @@ def check_redis_container() -> None:
 def check_config() -> None:
     step('Config session flags and shared-state backend')
     from src.api.config import Config
+    from src.env import env_config
 
-    backend = (Config.SESSION_BACKEND or '').strip().lower()
+    backend = env_config['SESSION_BACKEND']
     if backend not in {'sqlalchemy', 'redis'}:
         fail(f'SESSION_BACKEND must be sqlalchemy or redis, got {backend!r}')
     if backend == 'redis' and '6379' not in (Config.REDIS_URL or ''):
@@ -127,9 +128,9 @@ def check_headers_csrf_rate_limit() -> None:
 
 def check_redis_session_key() -> None:
     from src.api.app import create_app
-    from src.api.config import Config
+    from src.env import env_config
 
-    backend = (Config.SESSION_BACKEND or 'sqlalchemy').strip().lower()
+    backend = env_config['SESSION_BACKEND']
     step('Session persisted server-side')
     app = create_app()
     client = app.test_client()

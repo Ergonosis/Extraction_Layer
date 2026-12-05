@@ -77,6 +77,7 @@ def main() -> int:
     from src.api.config import Config
     from src.api.extensions import db
     from src.api.models import Organization, User
+    from src.env import env_config
 
     step('Cookie / session config')
     if not Config.SESSION_COOKIE_HTTPONLY:
@@ -94,17 +95,16 @@ def main() -> int:
             self.config = cfg
 
     try:
-        _assert_production_secrets(
-            FakeApp(
-                {
-                    'FLASK_ENV': 'production',
-                    'SECRET_KEY': 'dev-only-change-me',
-                    'EXTRACTION_PORTAL_FERNET_KEY': '',
-                    'USE_GCP_SECRETS': False,
-                    'SESSION_COOKIE_SECURE': False,
-                }
+        with patch.dict(env_config, {'FLASK_ENV': 'production'}):
+            _assert_production_secrets(
+                FakeApp(
+                    {
+                        'SECRET_KEY': 'dev-only-change-me',
+                        'EXTRACTION_PORTAL_FERNET_KEY': '',
+                        'SESSION_COOKIE_SECURE': False,
+                    }
+                )
             )
-        )
         fail('expected production assert to raise')
     except RuntimeError:
         ok('production secrets guard raises on defaults')

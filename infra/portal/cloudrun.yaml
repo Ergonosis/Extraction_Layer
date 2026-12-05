@@ -28,6 +28,26 @@ spec:
             - name: http1
               containerPort: 8080
           env:
+            - name: EXTRACTION_PORTAL_FLASK_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: EXTRACTION_PORTAL_FLASK_SECRET_KEY
+                  key: latest
+            - name: EXTRACTION_PORTAL_FERNET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: EXTRACTION_PORTAL_FERNET_KEY
+                  key: latest
+            - name: MSGRAPH_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: MSGRAPH_CLIENT_SECRET
+                  key: latest
+            - name: PLAID_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: PLAID_SECRET
+                  key: latest
             - name: PLAID_ENV
               valueFrom:
                 secretKeyRef:
@@ -42,6 +62,21 @@ spec:
               valueFrom:
                 secretKeyRef:
                   name: PLAID_CLIENT_ID
+                  key: latest
+            - name: STRIPE_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: STRIPE_SECRET_KEY
+                  key: latest
+            - name: STRIPE_WEBHOOK_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: STRIPE_WEBHOOK_SECRET
+                  key: latest
+            - name: EXTRACTION_PORTAL_BILLING_SMTP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: EXTRACTION_PORTAL_BILLING_SMTP_PASSWORD
                   key: latest
           volumeMounts:
             - name: sql-socket

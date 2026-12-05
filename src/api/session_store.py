@@ -15,6 +15,7 @@ from itsdangerous import want_bytes
 
 from src.api.extensions import db
 from src.api.models import PortalSession, SessionRevocation
+from src.env import env_config
 
 
 class PortalSessionInterface(SqlAlchemySessionInterface):
@@ -143,7 +144,7 @@ def _install_redis_revocation(app: Flask, redis_client) -> None:
 
 
 def init_sessions(app: Flask) -> None:
-    backend = (app.config.get('SESSION_BACKEND') or 'sqlalchemy').strip().lower()
+    backend = env_config['SESSION_BACKEND']
     if backend == 'sqlalchemy':
         app.session_interface = PortalSessionInterface(app)
     elif backend == 'redis':

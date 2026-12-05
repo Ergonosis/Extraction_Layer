@@ -7,6 +7,7 @@ import secrets
 from flask import Flask, jsonify, request, session
 
 from src.api.csp import DEFAULT_CSP, resolve_csp_mode
+from src.env import env_config
 
 MUTATING_METHODS = frozenset({'POST', 'PUT', 'DELETE', 'PATCH'})
 
@@ -51,7 +52,7 @@ def register_security_middleware(app: Flask) -> None:
         response.headers['X-Frame-Options'] = 'DENY'
         response.headers['Referrer-Policy'] = 'strict-origin-when-cross-origin'
 
-        mode = resolve_csp_mode(app.config.get('CSP_MODE'), flask_env=str(app.config.get('FLASK_ENV') or ''))
+        mode = resolve_csp_mode(app.config.get('CSP_MODE'), flask_env=env_config['FLASK_ENV'])
         policy = (app.config.get('CSP_POLICY') or '').strip() or DEFAULT_CSP
         if mode == 'enforce':
             response.headers['Content-Security-Policy'] = policy

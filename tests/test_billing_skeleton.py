@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from src.api.config import Config
 from src.billing import EntitlementError, Meter, assert_org_entitled
 from src.billing.models import BillingUsageLedger, OrganizationBilling, PlatformAdmin
 from src.billing.stripe_adapter import MockStripeAdapter, reset_stripe_adapter
@@ -38,7 +39,7 @@ def test_mock_adapter_idempotent_without_db():
 def test_stripe_disabled_builds_mock(monkeypatch):
     from src.billing.stripe_adapter import build_stripe_adapter, reload_stripe_adapter
 
-    monkeypatch.setenv('STRIPE_ENABLED', 'false')
+    monkeypatch.setattr(Config, 'STRIPE_ENABLED', False)
     adapter = reload_stripe_adapter()
     assert adapter.mock is True
     assert isinstance(build_stripe_adapter(), MockStripeAdapter)

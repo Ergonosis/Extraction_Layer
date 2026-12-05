@@ -45,9 +45,10 @@ def main() -> int:
     from src.api.integrations.service import ensure_provider_rows, list_integrations
     from src.api.models import Integration, Organization, User
     from src.api.tenancy import TenancyError, require_matching_org
+    from src.env import env_config
 
     step('Config: shared session backend + multi-tenant SSO authority')
-    backend = (Config.SESSION_BACKEND or 'sqlalchemy').strip().lower()
+    backend = env_config['SESSION_BACKEND']
     if backend == 'redis' and not (Config.REDIS_URL or '').strip():
         fail('REDIS_URL must be set when SESSION_BACKEND=redis')
     if backend not in {'sqlalchemy', 'redis'}:

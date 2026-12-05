@@ -25,12 +25,14 @@ import sys
 import time
 from pathlib import Path
 
+from src.env import env_bool
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 os.chdir(REPO_ROOT)
 
 
 def _require_test_mode() -> str:
-    enabled = (os.getenv('STRIPE_ENABLED') or '').strip().lower() in {'1', 'true', 'yes', 'on'}
+    enabled = env_bool('STRIPE_ENABLED')
     key = (os.getenv('STRIPE_SECRET_KEY') or '').strip()
     if not enabled:
         raise SystemExit('Set STRIPE_ENABLED=true to run this sandbox script.')

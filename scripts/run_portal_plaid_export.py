@@ -105,9 +105,10 @@ def main() -> int:
     args = parser.parse_args()
 
     from src.api.app import create_app
+    from src.env import env_config
 
     app = create_app()
-    if not app.config.get('ENABLE_DEV_LOGIN'):
+    if not env_config['ENABLE_DEV_LOGIN']:
         print(
             'ENABLE_DEV_LOGIN must be true in .env so this script can sign in as the local portal user.',
             file=sys.stderr,

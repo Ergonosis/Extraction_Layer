@@ -12,7 +12,6 @@ dependencies = [
     "flask-session==0.8.0",
     "flask-sqlalchemy==3.1.1",
     "google-auth~=2.63",
-    "google-cloud-secret-manager~=2.33",
     "google-cloud-storage~=3.17",
     "gunicorn~=27.0",
     "lxml~=6.2",

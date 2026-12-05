@@ -16,17 +16,16 @@ from src.api.extensions import db, migrate
 from src.api.json_provider import MsgspecProvider
 from src.api.middleware import register_security_middleware
 from src.api.rate_limit import init_limiter, limiter
-from src.env import load_env
+from src.env import env_config
 
-load_env()
 logger = logging.getLogger(__name__)
 _DEV_SECRET_DEFAULT = 'dev-only-change-me'
 
 
 def _assert_dev_login_safe(app: Flask) -> None:
     """Refuse to boot if ENABLE_DEV_LOGIN is on in production."""
-    enabled = bool(app.config.get('ENABLE_DEV_LOGIN'))
-    env = (app.config.get('FLASK_ENV') or '').strip().lower()
+    enabled = env_config['ENABLE_DEV_LOGIN']
+    env = env_config['FLASK_ENV']
     if enabled and env == 'production':
         logger.critical(
             'REFUSING TO START: ENABLE_DEV_LOGIN=true while FLASK_ENV=production. '
@@ -49,21 +48,18 @@ def _assert_dev_login_safe(app: Flask) -> None:
 
 def _assert_production_secrets(app: Flask) -> None:
     """Refuse weak / missing secrets when FLASK_ENV=production (issue #28)."""
-    env = (app.config.get('FLASK_ENV') or '').strip().lower()
+    env = env_config['FLASK_ENV']
     if env != 'production':
         return
 
     secret = app.config.get('SECRET_KEY') or ''
     fernet = app.config.get('EXTRACTION_PORTAL_FERNET_KEY') or ''
-    use_gcp = bool(app.config.get('USE_GCP_SECRETS'))
 
     problems: list[str] = []
     if not secret or secret == _DEV_SECRET_DEFAULT:
         problems.append('SECRET_KEY must be set to a non-default value')
     if not fernet:
         problems.append('EXTRACTION_PORTAL_FERNET_KEY must be set')
-    if not use_gcp:
-        problems.append('USE_GCP_SECRETS must be true in production')
     if not app.config.get('SESSION_COOKIE_SECURE', False):
         problems.append('SESSION_COOKIE_SECURE must be true in production')
 
@@ -155,8 +151,8 @@ def create_app(config_class=Config):
             {
                 'status': 'ok',
                 # Surface so operators / the SPA can detect unsafe local bypass.
-                'dev_login_enabled': bool(app.config.get('ENABLE_DEV_LOGIN')),
-                'flask_env': app.config.get('FLASK_ENV'),
+                'dev_login_enabled': env_config['ENABLE_DEV_LOGIN'],
+                'flask_env': env_config['FLASK_ENV'],
             }
         )
 

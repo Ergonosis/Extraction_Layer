@@ -43,9 +43,10 @@ def fail(msg: str) -> None:
 def check_infra() -> None:
     step('Docker Postgres + Redis')
     from src.api.config import Config
+    from src.env import env_config
 
     resources = [(POSTGRES_CONTAINER, '5434')]
-    if 'redis' in (Config.SESSION_BACKEND, Config.RATELIMIT_STORAGE_BACKEND):
+    if 'redis' in (env_config['SESSION_BACKEND'], Config.RATELIMIT_STORAGE_BACKEND):
         resources.append((REDIS_CONTAINER, '6379'))
     for name, port in resources:
         ps = subprocess.run(

@@ -9,15 +9,17 @@ from sqlalchemy.exc import OperationalError
 from src.api.app import create_app
 from src.api.config import Config
 from src.api.session_store import PortalSessionInterface
+from src.env import env_config
 
 
 @pytest.fixture
 def probe_client(monkeypatch):
+    monkeypatch.setitem(env_config, 'FLASK_ENV', 'development')
+    monkeypatch.setitem(env_config, 'ENABLE_DEV_LOGIN', False)
+    monkeypatch.setitem(env_config, 'SESSION_BACKEND', 'sqlalchemy')
+
     class ProbeConfig(Config):
-        FLASK_ENV = 'development'
-        ENABLE_DEV_LOGIN = False
         SECRET_KEY = 'test-probe-signing-key'
-        SESSION_BACKEND = 'sqlalchemy'
         RATELIMIT_STORAGE_BACKEND = 'sqlalchemy'
         RATELIMIT_ENABLED = True
         SQLALCHEMY_DATABASE_URI = 'postgresql+psycopg://test@localhost/test'

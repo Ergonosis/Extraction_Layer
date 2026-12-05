@@ -15,6 +15,7 @@ from src.api import upload
 from src.api.app import create_app
 from src.api.config import Config
 from src.api.extensions import db
+from src.env import env_config
 
 type UploadClient = tuple[FlaskClient, MagicMock]
 
@@ -52,11 +53,12 @@ def test_validate_csv_raises_error_with_original_cause(
 def upload_client(monkeypatch: pytest.MonkeyPatch) -> UploadClient:
     from google.cloud import storage as gcs_storage
 
+    monkeypatch.setitem(env_config, 'FLASK_ENV', 'development')
+    monkeypatch.setitem(env_config, 'ENABLE_DEV_LOGIN', False)
+    monkeypatch.setitem(env_config, 'SESSION_BACKEND', 'sqlalchemy')
+
     class UploadConfig(Config):
-        FLASK_ENV = 'development'
         SECRET_KEY = 'test-signing-key'
-        ENABLE_DEV_LOGIN = False
-        SESSION_BACKEND = 'sqlalchemy'
         RATELIMIT_STORAGE_BACKEND = 'sqlalchemy'
         RATELIMIT_ENABLED = False
         SQLALCHEMY_DATABASE_URI = 'postgresql+psycopg://test@localhost/test'
