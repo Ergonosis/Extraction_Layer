@@ -38,11 +38,6 @@ spec:
                 secretKeyRef:
                   name: EXTRACTION_PORTAL_DATABASE_URL
                   key: latest
-            - name: MSGRAPH_CLIENT_ID
-              valueFrom:
-                secretKeyRef:
-                  name: MSGRAPH_CLIENT_ID
-                  key: latest
             - name: PLAID_CLIENT_ID
               valueFrom:
                 secretKeyRef:
