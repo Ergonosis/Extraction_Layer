@@ -1,0 +1,13 @@
+[
+  {
+    "name": "delete-older-than-30d",
+    "action": { "type": "Delete" },
+    "condition": { "tagState": "any", "olderThan": "30d" }
+  },
+  {
+    "name": "keep-latest",
+    "action": { "type": "Keep" },
+    "condition": { "tagState": "tagged", "tagPrefixes": ["latest"] }
+  },
+  { "name": "keep-recent-10", "action": { "type": "Keep" }, "mostRecentVersions": { "keepCount": 10 } }
+]
