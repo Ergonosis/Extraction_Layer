@@ -1,7 +1,5 @@
 # Deploy tooling
 
-- `check-cloud-sql-ready.sh`: validate configuration and Cloud SQL/secret metadata
-  before building; never enables APIs or reads secret values.
 - `migrate-portal-database.sh`: run `flask db upgrade` using the API image digest.
 - `build-portal-local.sh` / `.ps1`: explicitly build the Firebase static bundle
   with bun. These are not invoked by backend image builds.
