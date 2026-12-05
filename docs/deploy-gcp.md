@@ -18,9 +18,9 @@ Same-origin cookies work because Hosting rewrites `/api/**` to Cloud Run and the
 | ---------------------------------------------------------------- | ------------------------------------------------------------ |
 | `infra/portal/Dockerfile`                                        | API-only Python/gunicorn image (no SPA)                      |
 | `infra/portal/cloudrun.yaml`                                     | Cloud Run Service spec (image digest patched by CI)          |
-| `firebase.json` / `.firebaserc`                                  | Hosting public dir, `/api/**` → Cloud Run, SPA fallback, CSP |
+| `firebase.json`                                                  | Hosting public dir, `/api/**` → Cloud Run, SPA fallback, CSP |
 | `.github/workflows/deploy-portal-backend.yaml`                   | Build, migrate Job, deploy API (WIF)                         |
-| `.github/workflows/deploy-portal-frontend.yaml`                  | Build SPA and `firebase deploy --only hosting`               |
+| `.github/workflows/deploy-portal-frontend.yaml`                  | Build SPA and deploy Hosting with an explicit project ID     |
 | `deploy/check-cloud-sql-ready.sh`                                | Preflight: SQL RUNNABLE + secrets ENABLED (no secret values) |
 | `deploy/migrate-portal-database.sh` + `deploy/render-sql-job.py` | `flask db upgrade` as a Cloud Run Job (same image digest)    |
 | `deploy/build-portal-local.sh` / `.ps1`                          | Local `portal/dist` build (bun)                              |
@@ -53,15 +53,12 @@ Acceptance: browser SSO, consent, optional tenant allowlist, and Graph connect s
 3. **Cloud SQL (Postgres)** private IP, Direct VPC egress from Cloud Run (no VPC Connector).
 4. **Runtime service account** with `secretmanager.secretAccessor` and `cloudsql.client`.
 5. **Secrets** in Secret Manager (Portal names): `EXTRACTION_PORTAL_FLASK_SECRET_KEY`, `EXTRACTION_PORTAL_FERNET_KEY`, `EXTRACTION_PORTAL_DATABASE_URL`, `MSGRAPH_CLIENT_ID`, `MSGRAPH_CLIENT_SECRET`, `PLAID_CLIENT_ID`, `PLAID_SECRET`, `PLAID_ENV`.
-6. **Firebase:** `.firebaserc` project; `firebase.json` `run.serviceId` / `region` aligned with Cloud Run.
+6. **Firebase:** use `GCP_PROJECT_ID` from `.env` with the deployment command's `--project` flag; keep `firebase.json` `run.serviceId` / `region` aligned with Cloud Run.
 7. **GitHub WIF** bindings for the repository (backend + Firebase deploy SA as configured in workflows).
 
 ## Release order
 
-Automated on `main` via GitHub Actions:
-
-1. Backend workflow: lock check → pytest → critical Ruff → build/push image → migrate Job (same digest) → `gcloud run services replace` with digest.
-2. Frontend workflow: bun build → `firebase deploy --only hosting`.
+Automated on `main` via GitHub Actions: (details omitted)
 
 Manual migrate (break-glass):
 
@@ -78,7 +75,7 @@ bash deploy/migrate-portal-database.sh
 ```bash
 bash deploy/build-portal-local.sh
 # or: cd portal && bun install --frozen-lockfile && bun run build
-firebase deploy --only hosting
+bunx firebase-tools deploy --only hosting --project auspicious-silo-492102-j6
 ```
 
 ## Connection budget

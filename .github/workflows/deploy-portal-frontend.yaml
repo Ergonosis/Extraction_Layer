@@ -7,7 +7,6 @@ on:
     paths:
       - 'portal/**'
       - 'firebase.json'
-      - '.firebaserc'
       - '.env'
       - '.env.dev'
       - '.github/workflows/deploy-portal-frontend.yaml'
