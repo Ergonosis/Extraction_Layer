@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import logging
 import os
 
 from flask import jsonify, request, session
@@ -16,8 +15,7 @@ from src.billing.meter_retry import run_meter_retry_pass
 from src.billing.settings import stripe_enabled
 from src.billing.stripe_adapter import get_stripe_adapter
 from src.billing.webhooks import process_stripe_event
-
-logger = logging.getLogger(__name__)
+from src.logger import logger
 
 
 @bp.get('/summary')
