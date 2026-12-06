@@ -5,7 +5,8 @@ Does NOT run in normal CI. Requires a Stripe test-mode secret key and catalog pr
 Prerequisites:
   - Stripe account in test mode
   - STRIPE_ENABLED=true
-  - STRIPE_SECRET_KEY=sk_test_...
+  - STRIPE_ENV=sandbox
+  - EXTRACTION_PORTAL_STRIPE_SANDBOX_SECRET=sk_test_...
   - STRIPE_SANDBOX_PRICE_ID=price_...  (recurring price with tax_behavior set)
   - Stripe Tax enabled in Dashboard (test mode) for tax lines to appear
 
@@ -25,7 +26,7 @@ import sys
 import time
 from pathlib import Path
 
-from src.env import env_bool
+from src.env import env_bool, get_stripe_keys
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 os.chdir(REPO_ROOT)
@@ -33,11 +34,14 @@ os.chdir(REPO_ROOT)
 
 def _require_test_mode() -> str:
     enabled = env_bool('STRIPE_ENABLED')
-    key = (os.getenv('STRIPE_SECRET_KEY') or '').strip()
     if not enabled:
         raise SystemExit('Set STRIPE_ENABLED=true to run this sandbox script.')
+    env = (os.getenv('STRIPE_ENV') or '').strip().lower()
+    if env != 'sandbox':
+        raise SystemExit('STRIPE_ENV must be sandbox to run this sandbox script.')
+    key = (get_stripe_keys(env)[0] or '').strip()
     if not key.startswith('sk_test_'):
-        raise SystemExit('STRIPE_SECRET_KEY must be a sk_test_… key (refusing live keys).')
+        raise SystemExit('EXTRACTION_PORTAL_STRIPE_SANDBOX_SECRET must be a sk_test_… key (refusing live keys).')
     return key
 
 

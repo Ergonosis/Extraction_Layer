@@ -52,7 +52,7 @@ Acceptance: browser SSO, consent, optional tenant allowlist, and Graph connect s
 2. **Artifact Registry** (Docker) for the API image.
 3. **Cloud SQL (Postgres)** private IP, Direct VPC egress from Cloud Run (no VPC Connector).
 4. **Runtime service account** with `secretmanager.secretAccessor` and `cloudsql.client`.
-5. **Secrets** in Secret Manager (Portal IDs): `EXTRACTION_PORTAL_FLASK_SECRET_KEY`, `EXTRACTION_PORTAL_FERNET_KEY`, `EXTRACTION_PORTAL_DATABASE_URL`, `EXTRACTION_PORTAL_MSGRAPH_CLIENT_SECRET`, `PLAID_CLIENT_ID`, `PLAID_SECRET`, `PLAID_ENV`.
+5. **Secrets** in Secret Manager (Portal IDs): `EXTRACTION_PORTAL_FLASK_SECRET_KEY`, `EXTRACTION_PORTAL_FERNET_KEY`, `EXTRACTION_PORTAL_DATABASE_URL`, `EXTRACTION_PORTAL_MSGRAPH_CLIENT_SECRET`, `EXTRACTION_PORTAL_PLAID_CLIENT_ID`, `EXTRACTION_PORTAL_PLAID_SANDBOX_SECRET`, `EXTRACTION_PORTAL_PLAID_PRODUCTION_SECRET`, `PLAID_ENV`, `EXTRACTION_PORTAL_STRIPE_SANDBOX_SECRET`, `EXTRACTION_PORTAL_STRIPE_SANDBOX_WEBHOOK_SECRET`, `EXTRACTION_PORTAL_STRIPE_PRODUCTION_SECRET`, `EXTRACTION_PORTAL_STRIPE_PRODUCTION_WEBHOOK_SECRET`.
 6. **Firebase:** use `GCP_PROJECT_ID` from `.env` with the deployment command's `--project` flag; keep `firebase.json` `run.serviceId` / `region` aligned with Cloud Run.
 7. **GitHub WIF** bindings for the repository (backend + Firebase deploy SA as configured in workflows).
 

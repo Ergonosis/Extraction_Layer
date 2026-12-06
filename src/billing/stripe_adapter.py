@@ -331,7 +331,11 @@ class LiveStripeAdapter:
 
         key = stripe_secret_key()
         if not key:
-            raise RuntimeError('STRIPE_SECRET_KEY is required when STRIPE_ENABLED=true')
+            raise RuntimeError(
+                'Set EXTRACTION_PORTAL_STRIPE_SANDBOX_SECRET or '
+                'EXTRACTION_PORTAL_STRIPE_PRODUCTION_SECRET according to '
+                'STRIPE_ENV when STRIPE_ENABLED=true'
+            )
         stripe.api_key = key
         return stripe
 
@@ -479,7 +483,11 @@ class LiveStripeAdapter:
         stripe = self._stripe()
         secret = stripe_webhook_secret()
         if not secret:
-            raise RuntimeError('STRIPE_WEBHOOK_SECRET is required when STRIPE_ENABLED=true')
+            raise RuntimeError(
+                'Set EXTRACTION_PORTAL_STRIPE_SANDBOX_WEBHOOK_SECRET or '
+                'EXTRACTION_PORTAL_STRIPE_PRODUCTION_WEBHOOK_SECRET according '
+                'STRIPE_ENV when STRIPE_ENABLED=true'
+            )
         return stripe.Webhook.construct_event(payload, sig_header, secret)
 
     def resolve_payment_method_id(

@@ -43,10 +43,15 @@ spec:
                 secretKeyRef:
                   name: EXTRACTION_PORTAL_MSGRAPH_CLIENT_SECRET
                   key: latest
-            - name: PLAID_SECRET
+            - name: EXTRACTION_PORTAL_PLAID_SANDBOX_SECRET
               valueFrom:
                 secretKeyRef:
-                  name: PLAID_SECRET
+                  name: EXTRACTION_PORTAL_PLAID_SANDBOX_SECRET
+                  key: latest
+            - name: EXTRACTION_PORTAL_PLAID_PRODUCTION_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: EXTRACTION_PORTAL_PLAID_PRODUCTION_SECRET
                   key: latest
             - name: PLAID_ENV
               valueFrom:
@@ -58,20 +63,25 @@ spec:
                 secretKeyRef:
                   name: EXTRACTION_PORTAL_DATABASE_URL
                   key: latest
-            - name: PLAID_CLIENT_ID
+            - name: EXTRACTION_PORTAL_STRIPE_SANDBOX_SECRET
               valueFrom:
                 secretKeyRef:
-                  name: PLAID_CLIENT_ID
+                  name: EXTRACTION_PORTAL_STRIPE_SANDBOX_SECRET
                   key: latest
-            - name: STRIPE_SECRET_KEY
+            - name: EXTRACTION_PORTAL_STRIPE_SANDBOX_WEBHOOK_SECRET
               valueFrom:
                 secretKeyRef:
-                  name: STRIPE_SECRET_KEY
+                  name: EXTRACTION_PORTAL_STRIPE_SANDBOX_WEBHOOK_SECRET
                   key: latest
-            - name: STRIPE_WEBHOOK_SECRET
+            - name: EXTRACTION_PORTAL_STRIPE_PRODUCTION_SECRET
               valueFrom:
                 secretKeyRef:
-                  name: STRIPE_WEBHOOK_SECRET
+                  name: EXTRACTION_PORTAL_STRIPE_PRODUCTION_SECRET
+                  key: latest
+            - name: EXTRACTION_PORTAL_STRIPE_PRODUCTION_WEBHOOK_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: EXTRACTION_PORTAL_STRIPE_PRODUCTION_WEBHOOK_SECRET
                   key: latest
             - name: EXTRACTION_PORTAL_BILLING_SMTP_PASSWORD
               valueFrom:

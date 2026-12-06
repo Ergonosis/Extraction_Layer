@@ -6,7 +6,7 @@ import os
 from datetime import timedelta
 from typing import ClassVar
 
-from src.env import env_bool, env_config
+from src.env import env_bool, env_config, get_plaid_secret, get_stripe_keys
 
 
 def _env_list(value: str | None) -> list[str]:
@@ -49,9 +49,8 @@ class Config:
 
     # Stripe Billing — off by default (mock adapter). Set STRIPE_ENABLED=true + keys to go live/test.
     STRIPE_ENABLED = env_bool('STRIPE_ENABLED', False)
-    STRIPE_SECRET_KEY = os.getenv('STRIPE_SECRET_KEY')  # in GCP Secret Manager
-    STRIPE_PUBLISHABLE_KEY = os.getenv('STRIPE_PUBLISHABLE_KEY')
-    STRIPE_WEBHOOK_SECRET = os.getenv('STRIPE_WEBHOOK_SECRET')  # in GCP Secret Manager
+    STRIPE_ENV = (os.getenv('STRIPE_ENV') or '').strip().lower()
+    STRIPE_SECRET_KEY, STRIPE_PUBLISHABLE_KEY, STRIPE_WEBHOOK_SECRET = get_stripe_keys(STRIPE_ENV)
     BILLING_JOB_SECRET = os.getenv('BILLING_JOB_SECRET')
     BILLING_PAST_DUE_GRACE_DAYS = int(os.environ['BILLING_PAST_DUE_GRACE_DAYS'])
     EXTRACTION_PORTAL_BILLING_SMTP_PASSWORD = os.getenv(
@@ -59,9 +58,9 @@ class Config:
     )  # in GCP Secret Manager
 
     # Plaid (used by later issues)
-    PLAID_CLIENT_ID = os.getenv('PLAID_CLIENT_ID')
-    PLAID_SECRET = os.getenv('PLAID_SECRET')
-    PLAID_ENV = os.getenv('PLAID_ENV')
+    EXTRACTION_PORTAL_PLAID_CLIENT_ID = os.getenv('EXTRACTION_PORTAL_PLAID_CLIENT_ID')
+    PLAID_ENV = (os.getenv('PLAID_ENV') or '').strip().lower()
+    PLAID_SECRET = get_plaid_secret(PLAID_ENV)
     # Where portal-triggered Plaid exports write JSON (issue #27)
     PLAID_RECORDS_DIR = os.environ['PLAID_RECORDS_DIR']
 

@@ -7,15 +7,23 @@ Optional walkthrough for issue #64 billing. **CI does not require this** — uni
 1. Stripe account (test mode)
 2. Products / Prices / Billing Meters + Stripe Tax (head office + at least one US registration)
 3. Customer Portal + Smart Retries configured in Dashboard
-4. Root `.env`:
+4. Use `STRIPE_ENV=sandbox` in `.env.dev` and the following shared settings in `.env`:
 
 ```env
 STRIPE_ENABLED=true
-STRIPE_SECRET_KEY=sk_test_...
-STRIPE_PUBLISHABLE_KEY=pk_test_...
-STRIPE_WEBHOOK_SECRET=whsec_...   # from `stripe listen` or Dashboard endpoint
+EXTRACTION_PORTAL_STRIPE_SANDBOX_PUBLISHABLE_KEY=pk_test_...
 STRIPE_SANDBOX_PRICE_ID=price_... # recurring test price
 ```
+
+Store sandbox credentials in the root `.env.secret`:
+
+```env
+EXTRACTION_PORTAL_STRIPE_SANDBOX_SECRET=sk_test_...
+EXTRACTION_PORTAL_STRIPE_SANDBOX_WEBHOOK_SECRET=whsec_... # from `stripe listen` or Dashboard endpoint
+```
+
+`STRIPE_ENV` selects the matching Secret Key, Publishable Key, and Webhook Secret independently of `PLAID_ENV`.
+Production uses `STRIPE_ENV=production` in `.env.prod` and the corresponding `EXTRACTION_PORTAL_STRIPE_PRODUCTION_*` variables.
 
 Use **only** `sk_test_` keys with the sandbox script (it refuses live keys).
 

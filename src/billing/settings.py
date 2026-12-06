@@ -18,8 +18,8 @@ def stripe_secret_key() -> str:
 
 
 def stripe_test_mode() -> bool:
-    """True when using Stripe test/sandbox secret keys (sk_test_…)."""
-    return stripe_secret_key().startswith('sk_test_')
+    """True when Stripe is configured for the sandbox environment."""
+    return Config.STRIPE_ENV == 'sandbox'  # Guaranteed to start with sk_test_ in get_stripe_keys()
 
 
 def stripe_publishable_key() -> str:

@@ -3,7 +3,7 @@
 Prerequisites (repo root):
   - Postgres running; Redis only for the explicit Redis backend
   - `.env.dev` with ENABLE_DEV_LOGIN=true and Plaid sandbox settings
-  - Root `.env.secret` with EXTRACTION_PORTAL_FERNET_KEY and PLAID_SECRET
+  - Root `.env.secret` with EXTRACTION_PORTAL_FERNET_KEY and the Plaid secret matching PLAID_ENV
   - You already connected Plaid in the portal as the local dev user
     (Connections → Connect → sandbox Link, e.g. user_good / pass_good)
 
@@ -114,8 +114,11 @@ def main() -> int:
             file=sys.stderr,
         )
         return 1
-    if not (app.config.get('PLAID_CLIENT_ID') and app.config.get('PLAID_SECRET')):
-        print('Set PLAID_CLIENT_ID and PLAID_SECRET in .env (sandbox is fine).', file=sys.stderr)
+    if not (app.config.get('EXTRACTION_PORTAL_PLAID_CLIENT_ID') and app.config.get('PLAID_SECRET')):
+        print(
+            'Set EXTRACTION_PORTAL_PLAID_CLIENT_ID and the matching EXTRACTION_PORTAL_PLAID_SANDBOX_SECRET or EXTRACTION_PORTAL_PLAID_PRODUCTION_SECRET in .env.secret.',
+            file=sys.stderr,
+        )
         return 1
     if not app.config.get('EXTRACTION_PORTAL_FERNET_KEY'):
         print('Set EXTRACTION_PORTAL_FERNET_KEY in .env (required to decrypt the stored Plaid token).', file=sys.stderr)

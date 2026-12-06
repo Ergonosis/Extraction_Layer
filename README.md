@@ -41,7 +41,12 @@ in the shared `.env`. Production secrets are injected into environment variables
 by the `secretKeyRef` bindings in `infra/portal/cloudrun.yaml`; application code
 does not call Secret Manager. The migration Job injects its three required secrets
 through `deploy/render-sql-job.py`. Stripe and SMTP secret bindings are configured
-and have been tested. `STRIPE_ENABLED` controls Stripe integration, and
+and have been tested. `STRIPE_ENABLED` controls Stripe integration. `STRIPE_ENV` independently selects
+`sandbox` in `.env.dev` or `production` in `.env.prod`; Secret Key, Webhook Secret,
+and Publishable Key are read from the matching `EXTRACTION_PORTAL_STRIPE_SANDBOX_*`
+or `EXTRACTION_PORTAL_STRIPE_PRODUCTION_*` variables. Store Secret Key and Webhook
+Secret in `.env.secret` locally and Secret Manager on GCP; Publishable Key stays
+in ordinary environment configuration.
 `BILLING_EMAIL_ENABLED` controls SMTP email delivery.
 Set valid credentials in Secret Manager before enabling either feature.
 
@@ -73,18 +78,7 @@ uv sync --locked
 
 ### Environment Variables
 
-Add the Plaid client ID and environment to `.env.dev`, and the secret to `.env.secret`:
-
-```env
-PLAID_CLIENT_ID=your_client_id
-PLAID_ENV=sandbox
-
-# .env.secret
-PLAID_SECRET=your_secret
-
-# Output directory for tokens, metadata, and JSON exports
-RECORDS_DIR=records
-```
+Add the relevant Plaid env variables to `.env.secret` according to `.env.secret.example` for local dev.
 
 ### Architecture
 

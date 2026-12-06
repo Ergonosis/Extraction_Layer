@@ -20,8 +20,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 os.environ.setdefault('EXTRACTION_PORTAL_MSGRAPH_CLIENT_ID', 'verify-client-id')
 os.environ.setdefault('EXTRACTION_PORTAL_MSGRAPH_CLIENT_SECRET', 'verify-client-secret')
-os.environ.setdefault('PLAID_CLIENT_ID', 'verify-plaid-client')
-os.environ.setdefault('PLAID_SECRET', 'verify-plaid-secret')
+os.environ.setdefault('EXTRACTION_PORTAL_PLAID_CLIENT_ID', 'verify-plaid-client')
+os.environ.setdefault('EXTRACTION_PORTAL_PLAID_SANDBOX_SECRET', 'verify-plaid-secret')
 
 from cryptography.fernet import Fernet
 

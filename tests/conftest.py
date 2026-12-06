@@ -6,8 +6,8 @@ from coverage import Coverage
 os.environ['FLASK_ENV'] = 'development'
 
 # Fake creds so apps can import without a real .env (JSON persistence tests)
-os.environ.setdefault('PLAID_CLIENT_ID', 'test-client-id')
-os.environ.setdefault('PLAID_SECRET', 'test-secret')
+os.environ.setdefault('EXTRACTION_PORTAL_PLAID_CLIENT_ID', 'test-client-id')
+os.environ.setdefault('EXTRACTION_PORTAL_PLAID_SANDBOX_SECRET', 'test-secret')
 os.environ.setdefault('PLAID_ENV', 'sandbox')
 
 

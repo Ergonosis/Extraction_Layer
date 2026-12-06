@@ -224,7 +224,7 @@ uv run python -m tests.integration.verify_portal_auth
 - `POST /connect` (10/min), `POST /exchange` (5/min), `POST /disconnect` (5/min) require login + CSRF.
 - `GET /status` (15/min) requires login; never returns access tokens.
 - Access tokens are Fernet-encrypted into `plaid_credentials.access_token_enc` before any DB write. Plaintext exists only in memory for Plaid API calls.
-- Local/sandbox: set `PLAID_CLIENT_ID`, `PLAID_SECRET`, `PLAID_ENV=sandbox`, and `EXTRACTION_PORTAL_FERNET_KEY`.
+- Local/sandbox: set `EXTRACTION_PORTAL_PLAID_CLIENT_ID`, `EXTRACTION_PORTAL_PLAID_SANDBOX_SECRET`, `PLAID_ENV=sandbox`, and `EXTRACTION_PORTAL_FERNET_KEY`.
 
 ```bash
 uv run python -m tests.integration.verify_portal_plaid
@@ -353,12 +353,15 @@ uv run python -m tests.integration.verify_portal_security_audit
 
 Use these environment variable names:
 `EXTRACTION_PORTAL_FLASK_SECRET_KEY`, `EXTRACTION_PORTAL_FERNET_KEY`,
-`EXTRACTION_PORTAL_DATABASE_URL`, `EXTRACTION_PORTAL_MSGRAPH_CLIENT_SECRET`, `PLAID_SECRET`.
+`EXTRACTION_PORTAL_DATABASE_URL`, `EXTRACTION_PORTAL_MSGRAPH_CLIENT_SECRET`, `EXTRACTION_PORTAL_PLAID_SANDBOX_SECRET`, `EXTRACTION_PORTAL_PLAID_PRODUCTION_SECRET`,
+`EXTRACTION_PORTAL_STRIPE_SANDBOX_SECRET`, `EXTRACTION_PORTAL_STRIPE_SANDBOX_WEBHOOK_SECRET`,
+`EXTRACTION_PORTAL_STRIPE_PRODUCTION_SECRET`, `EXTRACTION_PORTAL_STRIPE_PRODUCTION_WEBHOOK_SECRET`.
+Stripe credentials are selected by `STRIPE_ENV`; Publishable Keys stay in ordinary environment configuration.
 Cloud Run injects `EXTRACTION_PORTAL_MSGRAPH_CLIENT_SECRET` from the dedicated
 Secret Manager with the same ID.
 `EXTRACTION_PORTAL_MSGRAPH_CLIENT_ID` is a non-secret setting loaded from the
 root `.env`; it is not read from Secret Manager.
 There are no *_SECRET_ID or *_SECRET override variables. Client IDs use
-EXTRACTION_PORTAL_MSGRAPH_CLIENT_ID and PLAID_CLIENT_ID. Flask's required SECRET_KEY config
+EXTRACTION_PORTAL_MSGRAPH_CLIENT_ID and EXTRACTION_PORTAL_PLAID_CLIENT_ID. Flask's required SECRET_KEY config
 reads EXTRACTION_PORTAL_FLASK_SECRET_KEY. Existing local .env.secret files must adopt
 these names; old aliases are not supported. Shared cloud credentials are unchanged.

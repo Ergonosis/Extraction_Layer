@@ -13,6 +13,38 @@ def env_bool(key: str, default: bool = False):
     return raw.strip().lower() in {'1', 'true', 'yes', 'on'}
 
 
+def get_plaid_secret(plaid_env: str | None) -> str | None:
+    secret_vars = {
+        'sandbox': 'EXTRACTION_PORTAL_PLAID_SANDBOX_SECRET',
+        'production': 'EXTRACTION_PORTAL_PLAID_PRODUCTION_SECRET',
+    }
+    env = (plaid_env or '').strip().lower()
+    if env not in secret_vars:
+        raise ValueError(
+            f'Expect env var PLAID_ENV to be [sandbox] or [production], but {f"got {env}" if env else "not set"}'
+        )
+    return os.getenv(secret_vars[env])
+
+
+def get_stripe_keys(stripe_env: str | None) -> tuple[str | None, str | None, str | None]:
+    env = (stripe_env or '').strip().lower()
+    if env not in {'sandbox', 'production'}:
+        raise ValueError(
+            f'Expect env var STRIPE_ENV to be [sandbox] or [production], but {f"got {env}" if env else "not set"}'
+        )
+    prefix = f'EXTRACTION_PORTAL_STRIPE_{env.upper()}'
+    secret = os.getenv(f'{prefix}_SECRET')
+    publishable = os.getenv(f'{prefix}_PUBLISHABLE_KEY')
+    mode = 'test' if env == 'sandbox' else 'live'
+    for name, value, allowed_prefixes in (
+        (f'{prefix}_SECRET', secret, (f'sk_{mode}_', f'rk_{mode}_')),
+        (f'{prefix}_PUBLISHABLE_KEY', publishable, (f'pk_{mode}_',)),
+    ):
+        if value and not value.startswith(allowed_prefixes):
+            raise ValueError(f'{name} must be a Stripe {mode} key when STRIPE_ENV={env}')
+    return secret, publishable, os.getenv(f'{prefix}_WEBHOOK_SECRET')
+
+
 @cache
 def load_env() -> None:
     root = Path(__file__).resolve().parent.parent
