@@ -27,8 +27,8 @@ function sanitizeApiMessage(value: string): string {
 }
 
 /**
- * Map Axios / network failures to user-facing copy. Prefer fixed status messages; allow short API `error` strings for
- * 400 only.
+ * Map Axios / network failures to user-facing copy. Prefer short safe API `error`/`detail` strings when present;
+ * otherwise fall back to fixed status messages.
  */
 export function userFacingApiError(err: unknown, fallback: string): string {
   if (!isAxiosError(err)) return fallback
@@ -42,10 +42,10 @@ export function userFacingApiError(err: unknown, fallback: string): string {
   const apiDetail = body?.detail
   const apiError = body?.error
 
-  if ((status === 400 || status === 403) && isSafeApiMessage(apiDetail)) {
+  if (isSafeApiMessage(apiDetail)) {
     return sanitizeApiMessage(apiDetail)
   }
-  if ((status === 400 || status === 403) && isSafeApiMessage(apiError)) {
+  if (isSafeApiMessage(apiError)) {
     return sanitizeApiMessage(apiError)
   }
 

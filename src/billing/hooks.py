@@ -41,7 +41,11 @@ def require_entitled(organization_id: int) -> None:
 
 
 def require_commercial_access(organization_id: int, *, user_id: int | None = None) -> None:
-    """Raise EntitlementError unless Connect / Extract / Upload are allowed."""
+    """Raise EntitlementError unless Connect / Extract / Upload are allowed.
+
+    Requires Active (or past_due) billing with plan + card, unless Free Account.
+    Platform admins do not bypass this gate for customer orgs.
+    """
     user = db.session.get(User, user_id) if user_id else None
     assert_commercial_access(organization_id, user=user)
 
