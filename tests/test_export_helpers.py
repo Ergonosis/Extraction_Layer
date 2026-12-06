@@ -1,6 +1,6 @@
-import json
 from datetime import date, timedelta
 
+import msgspec
 import pytest
 
 from src.plaid.extractors.export_helpers import (
@@ -105,6 +105,6 @@ def test_write_export_creates_dirs_and_roundtrips(tmp_path):
     returned = write_export(data, str(path))
     assert returned == str(path)
     assert path.exists()
-    loaded = json.loads(path.read_text(encoding='utf-8'))
+    loaded = msgspec.json.decode(path.read_bytes())
     assert loaded['accounts'] == []
     assert loaded['start'] == '2024-01-01'

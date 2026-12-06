@@ -1,8 +1,7 @@
-import json
 import os
 from datetime import date
 
-from dotenv import load_dotenv
+import msgspec
 from flask import Flask, jsonify, render_template_string, request
 from plaid.model.country_code import CountryCode
 from plaid.model.institutions_get_by_id_request import InstitutionsGetByIdRequest
@@ -12,14 +11,16 @@ from plaid.model.link_token_create_request import LinkTokenCreateRequest
 from plaid.model.link_token_create_request_user import LinkTokenCreateRequestUser
 from plaid.model.products import Products
 
+from src.env import get_plaid_secret, load_env
 from src.plaid.extractors.matching import matches_any
 from src.plaid.extractors.plaid_ext import PlaidExtractor, fetch_and_store
 from src.plaid.paths import get_records_dir
 
-load_dotenv()
+load_env()
 app = Flask(__name__)
 
-plaid_engine = PlaidExtractor(os.getenv('PLAID_CLIENT_ID'), os.getenv('PLAID_SECRET'), os.getenv('PLAID_ENV'))
+plaid_env = (os.getenv('PLAID_ENV') or '').strip().lower()
+plaid_engine = PlaidExtractor(os.getenv('EXTRACTION_PORTAL_PLAID_CLIENT_ID'), get_plaid_secret(plaid_env), plaid_env)
 
 _INDEX_HTML = None
 _index_path = os.path.join(os.path.dirname(__file__), 'index.html')
@@ -37,15 +38,15 @@ def _load_json(filename):
     path = os.path.join(get_records_dir(), filename)
     if not os.path.exists(path):
         return {}
-    with open(path, 'r') as f:
-        return json.load(f)
+    with open(path, 'rb') as f:
+        return msgspec.json.decode(f.read())
 
 
 def _save_json(filename, data):
     os.makedirs(get_records_dir(), exist_ok=True)
     path = os.path.join(get_records_dir(), filename)
-    with open(path, 'w') as f:
-        json.dump(data, f)
+    with open(path, 'wb') as f:
+        f.write(msgspec.json.encode(data))
 
 
 def load_tokens():
@@ -161,4 +162,4 @@ def exchange():
 
 
 if __name__ == '__main__':
-    app.run(port=5000)
+    app.run(port=18080)

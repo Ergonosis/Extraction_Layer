@@ -1,13 +1,14 @@
 """Verify export delivery with fake credentials and filesystem fixtures only."""
 
-import json
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
+import msgspec
 import pytest
 
 from src.api.plaid_bp import service
+from src.billing import hooks as billing_hooks
 
 
 @pytest.fixture
@@ -20,6 +21,8 @@ def export_dependencies(monkeypatch):
     monkeypatch.setattr(service, 'decrypt_token', lambda _: 'test-token')
     monkeypatch.setattr(service, 'serialize_integration', lambda _: {'status': 'connected'})
     monkeypatch.setattr(service, 'audit', MagicMock())
+    monkeypatch.setattr(billing_hooks, 'require_entitled', MagicMock())
+    monkeypatch.setattr(billing_hooks, 'record_export_usage', MagicMock())
     return integration
 
 
@@ -31,7 +34,7 @@ def test_export_returns_payload_and_removes_temporary_files(export_dependencies,
         assert client == 'mock-client' and token == 'test-token'
         assert kwargs['window_days'] == 7 and kwargs['account_filter'] == ['checking']
         path = Path(kwargs['output_dir']) / 'export.json'
-        path.write_text(json.dumps(payload))
+        path.write_bytes(msgspec.json.encode(payload))
         paths.append(path)
         return str(path)
 
@@ -43,7 +46,7 @@ def test_export_returns_payload_and_removes_temporary_files(export_dependencies,
         'export': payload,
         'integration': {'status': 'connected'},
     }
-    assert 'file' not in result and 'test-token' not in json.dumps(result)
+    assert 'file' not in result and b'test-token' not in msgspec.json.encode(result)
     assert not paths[0].exists() and not paths[0].parent.exists()
 
 

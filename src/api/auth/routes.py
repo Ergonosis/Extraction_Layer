@@ -43,9 +43,16 @@ def ping_mutation():
 @auth_login_limit
 def login():
     """Start Microsoft SSO: redirect browser to Entra authorize URL."""
-    if not current_app.config.get('MSGRAPH_CLIENT_ID') or not current_app.config.get('MSGRAPH_CLIENT_SECRET'):
+    if not current_app.config.get('EXTRACTION_PORTAL_MSGRAPH_CLIENT_ID') or not current_app.config.get(
+        'EXTRACTION_PORTAL_MSGRAPH_CLIENT_SECRET'
+    ):
         return (
-            jsonify({'error': 'SSO not configured', 'detail': 'Set MSGRAPH_CLIENT_ID and MSGRAPH_CLIENT_SECRET'}),
+            jsonify(
+                {
+                    'error': 'SSO not configured',
+                    'detail': 'Set EXTRACTION_PORTAL_MSGRAPH_CLIENT_ID and EXTRACTION_PORTAL_MSGRAPH_CLIENT_SECRET',
+                }
+            ),
             503,
         )
 
@@ -109,6 +116,8 @@ def callback():
 @login_required
 def me():
     """Return the logged-in user and organization (no tokens)."""
+    from src.billing.admins import user_is_platform_admin
+
     user = db.session.get(User, session['user_id'])
     org = user.organization
     return jsonify(
@@ -118,6 +127,7 @@ def me():
             'display_name': user.display_name,
             'created_at': user.created_at.isoformat() if user.created_at else None,
             'organization': {'id': org.id, 'name': org.name, 'ms_tenant_id': org.ms_tenant_id},
+            'is_platform_admin': user_is_platform_admin(user),
         }
     )
 

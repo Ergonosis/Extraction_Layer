@@ -27,7 +27,31 @@ Data-Extraction-Layer/
 └── migrations/                   # Flask-Migrate / Alembic migrations
 ```
 
-Local configuration is read from the gitignored root `.env` file.
+The tracked root `.env` contains shared non-secret settings. `.env.prod` holds
+production runtime settings; `.env.dev` holds local development settings and the
+GHA deployment parameters. Keep local credentials in the gitignored `.env.secret`.
+Configuration precedence is process environment, `.env.secret`, the selected
+scene file, then `.env`; missing files are skipped and existing values are never
+overwritten. Python requires `FLASK_ENV=production` or `FLASK_ENV=development`;
+this selects `.env.prod` or `.env.dev`, respectively. The API image sets
+`FLASK_ENV=production` and bundles only `.env` and `.env.prod`. Vite reads only the shared
+`.env`. GHA reads shared settings from `.env` and deployment parameters from
+`.env.dev`; the dev file is excluded from the API image. `GCP_PROJECT_ID` lives
+in the shared `.env`. Production secrets are injected into environment variables
+by the `secretKeyRef` bindings in `infra/portal/cloudrun.yaml`; application code
+does not call Secret Manager. The migration Job injects its three required secrets
+through `deploy/render-sql-job.py`. Stripe and SMTP secret bindings are configured
+and have been tested. `STRIPE_ENABLED` controls Stripe integration. `STRIPE_ENV` independently selects
+`sandbox` in `.env.dev` or `production` in `.env.prod`; Secret Key, Webhook Secret,
+and Publishable Key are read from the matching `EXTRACTION_PORTAL_STRIPE_SANDBOX_*`
+or `EXTRACTION_PORTAL_STRIPE_PRODUCTION_*` variables. Store Secret Key and Webhook
+Secret in `.env.secret` locally and Secret Manager on GCP; Publishable Key stays
+in ordinary environment configuration.
+`BILLING_EMAIL_ENABLED` controls SMTP email delivery.
+Set valid credentials in Secret Manager before enabling either feature.
+
+For local commands below, set `export FLASK_ENV=development` in your shell first.
+Pytest sets `FLASK_ENV=development` itself before importing the application.
 
 ---
 
@@ -54,16 +78,7 @@ uv sync --locked
 
 ### Environment Variables
 
-Add the Plaid variables to the root `.env` file:
-
-```env
-PLAID_CLIENT_ID=your_client_id
-PLAID_SECRET=your_secret
-PLAID_ENV=sandbox
-
-# Output directory for tokens, metadata, and JSON exports
-RECORDS_DIR=records
-```
+Add the relevant Plaid env variables to `.env.secret` according to `.env.secret.example` for local dev.
 
 ### Architecture
 
@@ -76,7 +91,7 @@ RECORDS_DIR=records
 
 ### Runtime Flow
 
-1. Start the Flask app and open `http://localhost:5000`.
+1. Start the Flask app and open `http://localhost:18080`.
 2. Click **Connect Bank** — the frontend requests a `link_token` from `POST /api/create_link_token`.
 3. Plaid Link returns a `public_token` after the user authenticates.
 4. The frontend sends the `public_token` to `POST /api/exchange_public_token`.
@@ -89,7 +104,7 @@ RECORDS_DIR=records
 uv run python -m src.plaid.apps
 ```
 
-Open `http://localhost:5000` and connect an institution.
+Open `http://localhost:18080` and connect an institution.
 
 ### Running a manual date-range export
 
@@ -127,13 +142,15 @@ Retrieves emails from a Microsoft 365 mailbox using **client credentials (servic
 
 ### Environment Variables
 
-Add the Microsoft variables to the root `.env` file:
+Add the Microsoft client/tenant IDs and email to `.env`, and the secret to `.env.secret`:
 
 ```env
-MSGRAPH_CLIENT_ID=your_azure_client_id
-MSGRAPH_CLIENT_SECRET=your_azure_client_secret
-MSGRAPH_TENANT_ID=your_azure_tenant_id
+EXTRACTION_PORTAL_MSGRAPH_CLIENT_ID=your_azure_client_id
+EXTRACTION_PORTAL_MSGRAPH_TENANT_ID=your_azure_tenant_id
 USER_EMAIL=user@company.com
+
+# .env.secret
+EXTRACTION_PORTAL_MSGRAPH_CLIENT_SECRET=your_azure_client_secret
 ```
 
 ### Architecture
@@ -153,15 +170,15 @@ uv run python -m src.microsoft.usage
 
 ```python
 from src.microsoft.ms_graph_email_client import fetch_user_emails
-from dotenv import load_dotenv
+from src.env import load_env
 import os
 
-load_dotenv()
+load_env()
 
 emails = fetch_user_emails(
-    client_id=os.environ["MSGRAPH_CLIENT_ID"],
-    client_secret=os.environ["MSGRAPH_CLIENT_SECRET"],
-    tenant_id=os.environ["MSGRAPH_TENANT_ID"],
+    client_id=os.environ["EXTRACTION_PORTAL_MSGRAPH_CLIENT_ID"],
+    client_secret=os.environ["EXTRACTION_PORTAL_MSGRAPH_CLIENT_SECRET"],
+    tenant_id=os.environ["EXTRACTION_PORTAL_MSGRAPH_TENANT_ID"],
     user_email=os.environ["USER_EMAIL"],
     start_datetime="2026-01-01T00:00:00Z",
     end_datetime="2026-02-28T23:59:59Z",
@@ -232,14 +249,8 @@ modify the shared `Ergonosis_data_getter` job registration.
 - The Microsoft module requires an Azure App Registration with the `Mail.Read` **application** permission (not delegated) granted by a tenant admin.
 - Plaid's initial account connect automatically exports the full available transaction history.
 - All exports are append-safe — each run generates a new timestamped file; no existing files are overwritten.
-- Local commands read the root `.env`; never commit credentials.
+- Local commands load `.env.secret`, `.env.dev`, then `.env`; never commit credentials.
 
 ## Secret naming
 
-Use final names directly for environment variables and Secret Manager IDs:
-`EXTRACTION_PORTAL_FLASK_SECRET_KEY`, `EXTRACTION_PORTAL_FERNET_KEY`,
-`EXTRACTION_PORTAL_DATABASE_URL`, `MSGRAPH_CLIENT_SECRET`, `PLAID_SECRET`.
-There are no *_SECRET_ID or *_SECRET override variables. Client IDs use
-MSGRAPH_CLIENT_ID and PLAID_CLIENT_ID. Flask's required SECRET_KEY config
-reads EXTRACTION_PORTAL_FLASK_SECRET_KEY. Existing local .env files must adopt
-these names; old aliases are not supported. Shared cloud credentials are unchanged.
+Refer to [SECURITY.md — Secret naming](SECURITY.md#secret-naming).

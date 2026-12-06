@@ -2,21 +2,24 @@
 
 from __future__ import annotations
 
-import msal
 from flask import current_app
 
 
-def build_msal_app() -> msal.ConfidentialClientApplication:
-    client_id = current_app.config.get('MSGRAPH_CLIENT_ID') or ''
-    client_secret = current_app.config.get('MSGRAPH_CLIENT_SECRET') or ''
+def build_msal_app():
+    import msal
+
+    client_id = current_app.config.get('EXTRACTION_PORTAL_MSGRAPH_CLIENT_ID') or ''
+    client_secret = current_app.config.get('EXTRACTION_PORTAL_MSGRAPH_CLIENT_SECRET') or ''
     authority = current_app.config.get('MS_AUTHORITY') or ('https://login.microsoftonline.com/organizations')
     if not client_id or not client_secret:
-        raise RuntimeError('MSGRAPH_CLIENT_ID and MSGRAPH_CLIENT_SECRET must be configured for Microsoft Graph')
+        raise RuntimeError(
+            'EXTRACTION_PORTAL_MSGRAPH_CLIENT_ID and EXTRACTION_PORTAL_MSGRAPH_CLIENT_SECRET must be configured for Microsoft Graph'
+        )
     return msal.ConfidentialClientApplication(client_id=client_id, client_credential=client_secret, authority=authority)
 
 
 def graph_redirect_uri() -> str:
-    return current_app.config.get('MS_GRAPH_REDIRECT_URI') or ('http://localhost:5175/api/msgraph/callback')
+    return current_app.config['MS_GRAPH_REDIRECT_URI']
 
 
 def authorization_url(*, state: str, scopes: list[str], prompt: str | None = None) -> str:

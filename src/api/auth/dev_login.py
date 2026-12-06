@@ -4,10 +4,9 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from flask import current_app
-
 from src.api.extensions import db
 from src.api.models import Organization, User
+from src.env import env_config
 
 DEV_TENANT_ID = '00000000-0000-0000-0000-0000000000de'
 DEV_OID = '00000000-0000-0000-0000-0000000000de'
@@ -17,9 +16,9 @@ DEV_ORG_NAME = 'Local Dev Org'
 
 
 def is_dev_login_allowed() -> bool:
-    if not current_app.config.get('ENABLE_DEV_LOGIN'):
+    if not env_config['ENABLE_DEV_LOGIN']:
         return False
-    env = (current_app.config.get('FLASK_ENV') or '').strip().lower()
+    env = env_config['FLASK_ENV']
     return env != 'production'
 
 

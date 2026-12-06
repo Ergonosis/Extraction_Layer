@@ -9,29 +9,32 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.exc import SQLAlchemyError
 
 from src.api import rate_limit
-from src.api.app import create_app
+from src.api.app import _assert_dev_login_safe, _assert_production_secrets, create_app
 from src.api.auth import session_utils
+from src.api.auth.dev_login import is_dev_login_allowed
 from src.api.config import Config
 from src.api.extensions import db
 from src.api.models import PortalSession
 from src.api.rate_limit_storage import PortalPostgresStorage
 from src.api.session_store import PortalSessionInterface, init_sessions
+from src.env import EnvConfig, env_config
 
 
 def test_app_factory_registers_shared_sessions_without_connecting_or_creating_tables(monkeypatch):
+    monkeypatch.setitem(env_config, 'FLASK_ENV', 'development')
+    monkeypatch.setitem(env_config, 'ENABLE_DEV_LOGIN', False)
+    monkeypatch.setitem(env_config, 'SESSION_BACKEND', 'sqlalchemy')
     monkeypatch.setattr(Engine, 'connect', MagicMock(side_effect=AssertionError('No DB access allowed')))
     monkeypatch.setattr(PortalSession.__table__, 'create', MagicMock(side_effect=AssertionError('No startup DDL')))
 
     class TestConfig(Config):
-        FLASK_ENV = 'development'
-        ENABLE_DEV_LOGIN = False
         SECRET_KEY = 'test-only-secret'
-        SESSION_BACKEND = 'sqlalchemy'
         RATELIMIT_STORAGE_BACKEND = 'sqlalchemy'
         EXTRACTION_PORTAL_DATABASE_URL = 'postgresql+psycopg://test@localhost/test'
         SQLALCHEMY_DATABASE_URI = EXTRACTION_PORTAL_DATABASE_URL
 
     first, second = create_app(TestConfig), create_app(TestConfig)
+    assert EnvConfig.__required_keys__.isdisjoint(first.config)
     assert isinstance(first.session_interface, PortalSessionInterface)
     assert first.session_interface.sql_session_model is second.session_interface.sql_session_model is PortalSession
     with first.app_context():
@@ -43,9 +46,10 @@ def test_app_factory_registers_shared_sessions_without_connecting_or_creating_ta
 
 
 @pytest.mark.parametrize('backend,url', [('memory', ''), ('unknown', ''), ('redis', '')])
-def test_session_backend_rejects_unsupported_or_missing_configuration(backend, url):
+def test_session_backend_rejects_unsupported_or_missing_configuration(backend, url, monkeypatch):
+    monkeypatch.setitem(env_config, 'SESSION_BACKEND', backend)
     app = Flask(__name__)
-    app.config.update(SESSION_BACKEND=backend, REDIS_URL=url)
+    app.config.update(REDIS_URL=url)
     with pytest.raises(RuntimeError):
         init_sessions(app)
 
@@ -169,23 +173,46 @@ def test_sqlalchemy_session_deletion_rolls_back_and_propagates_failure(monkeypat
     client.session.commit.assert_not_called()
 
 
+def test_production_accepts_valid_injected_secrets(monkeypatch):
+    monkeypatch.setitem(env_config, 'FLASK_ENV', 'production')
+    app = Flask(__name__)
+    app.config.update(
+        SECRET_KEY='injected-secret', EXTRACTION_PORTAL_FERNET_KEY='injected-fernet-key', SESSION_COOKIE_SECURE=True
+    )
+    _assert_production_secrets(app)
+
+
 @pytest.mark.parametrize(
-    'name',
-    ['EXTRACTION_PORTAL_FLASK_SECRET_KEY', 'EXTRACTION_PORTAL_FERNET_KEY', 'MSGRAPH_CLIENT_SECRET', 'PLAID_SECRET'],
+    'overrides',
+    [
+        {'SECRET_KEY': None},
+        {'SECRET_KEY': 'dev-only-change-me'},
+        {'EXTRACTION_PORTAL_FERNET_KEY': None},
+        {'SESSION_COOKIE_SECURE': False},
+    ],
 )
-def test_secret_lookup_uses_the_same_name_for_env_and_cloud(monkeypatch, name):
-    from src.api import config
+def test_production_rejects_missing_or_weak_injected_secrets(overrides, monkeypatch):
+    monkeypatch.setitem(env_config, 'FLASK_ENV', 'production')
+    app = Flask(__name__)
+    app.config.update(
+        SECRET_KEY='injected-secret', EXTRACTION_PORTAL_FERNET_KEY='injected-fernet-key', SESSION_COOKIE_SECURE=True
+    )
+    app.config.update(overrides)
+    with pytest.raises(RuntimeError, match='Production security checks failed'):
+        _assert_production_secrets(app)
 
-    monkeypatch.setenv('USE_GCP_SECRETS', 'true')
-    lookup = MagicMock(return_value='test-value')
-    monkeypatch.setattr(config, '_secret_from_gcp', lookup)
-    assert config._load_secret(name) == 'test-value'
-    lookup.assert_called_once_with(name)
 
-
-def test_local_secret_reads_the_final_environment_name(monkeypatch):
-    from src.api import config
-
-    monkeypatch.setenv('USE_GCP_SECRETS', 'false')
-    monkeypatch.setenv('EXTRACTION_PORTAL_FLASK_SECRET_KEY', 'test-value')
-    assert config._load_secret('EXTRACTION_PORTAL_FLASK_SECRET_KEY') == 'test-value'
+@pytest.mark.parametrize(
+    'flask_env,enabled,allowed',
+    [('production', True, False), ('development', False, False), ('development', True, True)],
+)
+def test_dev_login_uses_environment_configuration(flask_env, enabled, allowed, monkeypatch):
+    monkeypatch.setitem(env_config, 'FLASK_ENV', flask_env)
+    monkeypatch.setitem(env_config, 'ENABLE_DEV_LOGIN', enabled)
+    assert is_dev_login_allowed() is allowed
+    app = Flask(__name__)
+    if flask_env == 'production' and enabled:
+        with pytest.raises(RuntimeError, match='ENABLE_DEV_LOGIN cannot be enabled'):
+            _assert_dev_login_safe(app)
+    else:
+        _assert_dev_login_safe(app)

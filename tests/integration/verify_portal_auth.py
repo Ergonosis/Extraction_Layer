@@ -17,8 +17,8 @@ from unittest.mock import patch
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 # Dummy Entra app credentials for local verification (MSAL is mocked)
-os.environ.setdefault('MSGRAPH_CLIENT_ID', 'verify-client-id')
-os.environ.setdefault('MSGRAPH_CLIENT_SECRET', 'verify-client-secret')
+os.environ.setdefault('EXTRACTION_PORTAL_MSGRAPH_CLIENT_ID', 'verify-client-id')
+os.environ.setdefault('EXTRACTION_PORTAL_MSGRAPH_CLIENT_SECRET', 'verify-client-secret')
 
 REDIS_CONTAINER = 'extraction-portal-redis'
 POSTGRES_CONTAINER = 'extraction-portal-postgres'
@@ -43,9 +43,10 @@ def fail(msg: str) -> None:
 def check_infra() -> None:
     step('Docker Postgres + Redis')
     from src.api.config import Config
+    from src.env import env_config
 
     resources = [(POSTGRES_CONTAINER, '5434')]
-    if 'redis' in (Config.SESSION_BACKEND, Config.RATELIMIT_STORAGE_BACKEND):
+    if 'redis' in (env_config['SESSION_BACKEND'], Config.RATELIMIT_STORAGE_BACKEND):
         resources.append((REDIS_CONTAINER, '6379'))
     for name, port in resources:
         ps = subprocess.run(

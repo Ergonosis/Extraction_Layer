@@ -3,19 +3,25 @@
 from __future__ import annotations
 
 from flask import current_app
-from plaid.api import plaid_api
 
 import plaid
 
 
-def get_plaid_client() -> plaid_api.PlaidApi:
+def get_plaid_client():
     """Build a PlaidApi from app config. Raises RuntimeError if unset."""
-    client_id = (current_app.config.get('PLAID_CLIENT_ID') or '').strip()
+    client_id = (current_app.config.get('EXTRACTION_PORTAL_PLAID_CLIENT_ID') or '').strip()
     secret = (current_app.config.get('PLAID_SECRET') or '').strip()
     env = (current_app.config.get('PLAID_ENV') or 'sandbox').strip().lower()
 
     if not client_id or not secret:
-        raise RuntimeError('Plaid is not configured (set PLAID_CLIENT_ID and PLAID_SECRET)')
+        raise RuntimeError(
+            'Plaid is not configured (set EXTRACTION_PORTAL_PLAID_CLIENT_ID and '
+            'EXTRACTION_PORTAL_PLAID_SANDBOX_SECRET/EXTRACTION_PORTAL_PLAID_PRODUCTION_SECRET '
+            'according to PLAID_ENV)'
+        )
+
+    # lazy import to speed up unit test
+    from plaid.api import plaid_api
 
     host = plaid.Environment.Sandbox
     if env == 'development':
