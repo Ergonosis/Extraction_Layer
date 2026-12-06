@@ -389,7 +389,7 @@ class LiveStripeAdapter:
             'cancel_url': f'{base}/billing?checkout=cancel',
             'client_reference_id': str(organization_id),
             'metadata': {'organization_id': str(organization_id)},
-            'payment_method_types': ['card'],
+            'allowed_payment_method_types': ['card'],
         }
         # automatic_tax / tax_id_collection are not valid for Checkout setup mode (card-only).
         if mode != 'setup':
