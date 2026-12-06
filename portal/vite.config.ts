@@ -24,7 +24,8 @@ export default defineConfig({
     proxy: {
       // Forward portal /api/* calls to the Flask API during local development
       '/api': {
-        target: 'http://localhost:18080',
+        // Flask binds 127.0.0.1 only; `localhost` can resolve to ::1 and ECONNREFUSED.
+        target: 'http://127.0.0.1:18080',
         changeOrigin: true,
         // Keep Set-Cookie on the Vite origin so SSO sessions work in the SPA.
         configure: proxy => {

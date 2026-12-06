@@ -58,6 +58,9 @@ def load_env() -> None:
     # Existing system values win; first file to define a value wins thereafter.
     for filename in ('.env.secret', f'.env.{variant}', '.env'):
         _load_dotenv(root / filename, override=False)
+    # Local testing: repo-root `.env` is always authoritative.
+    if flask_env == 'development':
+        _load_dotenv(root / '.env', override=True)
 
 
 load_env()
