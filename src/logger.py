@@ -27,6 +27,3 @@ _processors = [JSONRenderer(serializer=_serialize_json) if isinstance(x, JSONRen
 structlog.configure(processors=_processors, logger_factory=structlog.BytesLoggerFactory())
 
 logger = structlog.stdlib.get_logger()
-
-
-# structlog.contextvars.bind_contextvars(route='/api/v1/orders/{id}')
