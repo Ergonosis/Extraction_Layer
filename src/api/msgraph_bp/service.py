@@ -97,6 +97,14 @@ def _scopes_for_msal(delegated: list[str]) -> list[str]:
 
 def start_connect(*, user_id: int, organization_id: int, requested_scopes: object = None) -> dict:
     """Validate scopes, set connecting, store OAuth state, return authorize_url."""
+    from src.billing.entitlement import EntitlementError
+    from src.billing.hooks import require_commercial_access
+
+    try:
+        require_commercial_access(organization_id, user_id=user_id)
+    except EntitlementError as exc:
+        raise MsGraphServiceError(exc.user_message, status_code=403) from exc
+
     delegated = validate_requested_scopes(requested_scopes)
     integration = _msgraph_integration(user_id=user_id, organization_id=organization_id)
 
@@ -487,12 +495,12 @@ def run_export(
     are only a wish list. Never returns or logs the access token.
     """
     from src.billing.entitlement import EntitlementError
-    from src.billing.hooks import record_export_usage, require_entitled
+    from src.billing.hooks import record_export_usage, require_commercial_access
 
     try:
-        require_entitled(organization_id)
+        require_commercial_access(organization_id, user_id=user_id)
     except EntitlementError as exc:
-        raise MsGraphServiceError('Billing access suspended for this organization', status_code=403) from exc
+        raise MsGraphServiceError(exc.user_message, status_code=403) from exc
 
     integration = _msgraph_integration(user_id=user_id, organization_id=organization_id)
     cred = integration.ms_graph_credential

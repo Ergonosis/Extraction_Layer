@@ -50,6 +50,7 @@ class OrganizationBilling(db.Model):
     flat_enabled = db.Column(db.Boolean, nullable=False, default=False)
     exports_enabled = db.Column(db.Boolean, nullable=False, default=False)
     api_calls_enabled = db.Column(db.Boolean, nullable=False, default=False)
+    free_account = db.Column(db.Boolean, nullable=False, default=False)
 
     stripe_flat_price_id = db.Column(db.String(255), nullable=True)
     stripe_exports_price_id = db.Column(db.String(255), nullable=True)

@@ -128,6 +128,9 @@ def _store_csv(content: bytes, blob_path: str, *, csv_type: str, filename: str, 
 
 
 def _upload_csv() -> tuple[dict[str, Any], int]:
+    from src.billing.entitlement import EntitlementError
+    from src.billing.hooks import require_commercial_access
+
     request.max_content_length = int(env_config['MAX_UPLOAD_BYTES'])
     upload = request.files.get('file')
     csv_type = request.args.get('type', '')
@@ -136,6 +139,11 @@ def _upload_csv() -> tuple[dict[str, Any], int]:
     curr_org = str(session['organization_id'])
 
     structlog.contextvars.bind_contextvars(csv_type=csv_type, user=curr_user, org=curr_org)
+
+    try:
+        require_commercial_access(int(session['organization_id']), user_id=int(session['user_id']))
+    except EntitlementError as exc:
+        return {'error': exc.user_message}, 403
 
     if upload is None or not upload.filename:
         return ({'error': ErrorCode.MISSING_CSV_FILE_ERR.value}), 400

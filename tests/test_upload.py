@@ -67,6 +67,7 @@ def upload_client(monkeypatch: pytest.MonkeyPatch) -> UploadClient:
     # Keep the real route and security checks without using production session storage or GCS.
     app.session_interface = SecureCookieSessionInterface()
     monkeypatch.setattr(db.session, 'get', MagicMock(return_value=SimpleNamespace(organization_id=2)))
+    monkeypatch.setattr('src.billing.hooks.require_commercial_access', lambda *a, **k: None)
     storage = MagicMock()
     monkeypatch.setattr(gcs_storage, 'Client', storage)
     return app.test_client(), storage
@@ -86,6 +87,22 @@ def _post(
     # None omits the multipart field; b'' sends a file with no content.
     data = {} if content is None else {'file': (io.BytesIO(content), 'data.csv')}
     return client.post('/api/upload', query_string={'type': csv_type}, data=data, headers=headers)
+
+
+def test_upload_blocks_without_commercial_access(upload_client: UploadClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    from src.billing.entitlement import EntitlementError
+
+    client, storage = upload_client
+
+    def _deny(*_a, **_k):
+        raise EntitlementError(2, reason='missing_plan_and_payment_method')
+
+    monkeypatch.setattr('src.billing.hooks.require_commercial_access', _deny)
+    _sign_in(client)
+    response = _post(client)
+    assert response.status_code == 403
+    assert 'Payment plan and payment method' in response.get_json()['error']
+    storage.assert_not_called()
 
 
 def test_upload_requires_session_and_csrf(upload_client: UploadClient) -> None:

@@ -42,10 +42,10 @@ export function userFacingApiError(err: unknown, fallback: string): string {
   const apiDetail = body?.detail
   const apiError = body?.error
 
-  if (status === 400 && isSafeApiMessage(apiDetail)) {
+  if ((status === 400 || status === 403) && isSafeApiMessage(apiDetail)) {
     return sanitizeApiMessage(apiDetail)
   }
-  if (status === 400 && isSafeApiMessage(apiError)) {
+  if ((status === 400 || status === 403) && isSafeApiMessage(apiError)) {
     return sanitizeApiMessage(apiError)
   }
 

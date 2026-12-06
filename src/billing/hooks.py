@@ -9,7 +9,8 @@ from datetime import UTC, datetime
 from flask import Request, Response, session
 
 from src.api.extensions import db
-from src.billing.entitlement import assert_org_entitled
+from src.api.models import User
+from src.billing.entitlement import assert_commercial_access, assert_org_entitled
 from src.billing.meters import Meter
 from src.billing.models import OrganizationBilling
 from src.billing.usage import report_usage
@@ -37,6 +38,12 @@ def _meter_enabled(organization_id: int, meter: Meter) -> bool:
 def require_entitled(organization_id: int) -> None:
     """Raise EntitlementError if paid actions must be blocked."""
     assert_org_entitled(organization_id)
+
+
+def require_commercial_access(organization_id: int, *, user_id: int | None = None) -> None:
+    """Raise EntitlementError unless Connect / Extract / Upload are allowed."""
+    user = db.session.get(User, user_id) if user_id else None
+    assert_commercial_access(organization_id, user=user)
 
 
 def record_export_usage(organization_id: int, *, source: str) -> None:
