@@ -27,6 +27,8 @@ _USER_MESSAGES = {
 class EntitlementError(Exception):
     """Raised when an org is not allowed to use paid Portal features."""
 
+    error_name = 'ENTITLEMENT_ERR'
+
     def __init__(self, organization_id: int, reason: str = 'suspended') -> None:
         self.organization_id = organization_id
         self.reason = reason

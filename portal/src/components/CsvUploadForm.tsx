@@ -3,6 +3,7 @@ import { type SubmitEvent, useState } from 'react'
 
 import { api } from '../api/client'
 import { userFacingApiError } from '../api/errors'
+import { useToast } from '../context/ToastContext'
 
 const inputClassName = 'w-full min-w-0 rounded-md border border-slate-300 bg-white px-3 py-2.5'
 
@@ -19,6 +20,7 @@ type UploadResult = { uri: string; row_count: number }
 type CsvUploadFormProps = { uploading: boolean; setUploading: (uploading: boolean) => void; pipelineBusy: boolean }
 
 export function CsvUploadForm({ uploading, setUploading, pipelineBusy }: CsvUploadFormProps) {
+  const { pushToast } = useToast()
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<UploadResult | null>(null)
 
@@ -61,11 +63,12 @@ export function CsvUploadForm({ uploading, setUploading, pipelineBusy }: CsvUplo
       }
       setResult(data)
     } catch (err) {
-      if (isAxiosError(err) && err.response?.status === 413) {
-        setError(`Upload exceeds the ${maxUploadSize} limit. Choose a smaller CSV file.`)
-      } else {
-        setError(userFacingApiError(err, 'Upload failed. Try again.'))
-      }
+      const message =
+        isAxiosError(err) && err.response?.status === 413 ?
+          `Upload exceeds the ${maxUploadSize} limit. Choose a smaller CSV file.`
+        : userFacingApiError(err, 'Upload failed. Try again.')
+      setError(message)
+      pushToast({ kind: 'error', message })
     } finally {
       setUploading(false)
     }

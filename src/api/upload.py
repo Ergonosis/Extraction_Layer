@@ -143,7 +143,7 @@ def _upload_csv() -> tuple[dict[str, Any], int]:
     try:
         require_commercial_access(int(session['organization_id']), user_id=int(session['user_id']))
     except EntitlementError as exc:
-        return {'error': exc.user_message}, 403
+        return {'error': exc.error_name, 'detail': exc.user_message}, 403
 
     if upload is None or not upload.filename:
         return ({'error': ErrorCode.MISSING_CSV_FILE_ERR.value}), 400
