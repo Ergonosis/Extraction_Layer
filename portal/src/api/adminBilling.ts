@@ -16,6 +16,7 @@ export type AdminOrgDetail = {
     organization_id: number
     status: string
     entitlement: string
+    free_account: boolean
     flat_enabled: boolean
     exports_enabled: boolean
     api_calls_enabled: boolean
@@ -33,6 +34,7 @@ export type AdminOrgDetail = {
 }
 
 export type AdminPlanPayload = {
+  free_account?: boolean
   flat_enabled?: boolean
   exports_enabled?: boolean
   api_calls_enabled?: boolean

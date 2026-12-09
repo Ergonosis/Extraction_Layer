@@ -89,6 +89,7 @@ def _billing_public_dict(row: OrganizationBilling) -> dict[str, Any]:
         'organization_id': row.organization_id,
         'status': row.status,
         'entitlement': row.entitlement,
+        'free_account': bool(row.free_account),
         'flat_enabled': row.flat_enabled,
         'exports_enabled': row.exports_enabled,
         'api_calls_enabled': row.api_calls_enabled,
@@ -309,6 +310,8 @@ def admin_upsert_org_plan(
         raise LookupError('organization not found')
 
     row = get_or_create_org_billing(organization_id)
+    if 'free_account' in payload:
+        row.free_account = bool(payload['free_account'])
     if 'flat_enabled' in payload:
         row.flat_enabled = bool(payload['flat_enabled'])
     if 'exports_enabled' in payload:
@@ -333,50 +336,52 @@ def admin_upsert_org_plan(
         if payload_key in payload:
             next_amounts[amount_key] = _usd_to_cents(payload[payload_key], field=label)
 
-    adapter = get_stripe_adapter()
-    org_name = org.name or f'Organization {organization_id}'
+    # Free accounts skip Stripe price sync / amount requirements.
+    if not row.free_account:
+        adapter = get_stripe_adapter()
+        org_name = org.name or f'Organization {organization_id}'
 
-    def _sync_price(*, kind: str, enabled: bool, existing_price_id: str | None) -> str | None:
-        cents = next_amounts.get(kind)
-        if not enabled:
-            return existing_price_id
-        if cents is None:
-            raise ValueError(f'Set a USD amount for {kind.replace("_", " ")} before enabling it')
-        return adapter.ensure_plan_price(
-            organization_id=organization_id,
-            org_name=org_name,
-            kind=kind,
-            unit_amount_cents=int(cents),
-            existing_price_id=existing_price_id,
-            previous_unit_amount_cents=prev_amounts.get(kind),
+        def _sync_price(*, kind: str, enabled: bool, existing_price_id: str | None) -> str | None:
+            cents = next_amounts.get(kind)
+            if not enabled:
+                return existing_price_id
+            if cents is None:
+                raise ValueError(f'Set a USD amount for {kind.replace("_", " ")} before enabling it')
+            return adapter.ensure_plan_price(
+                organization_id=organization_id,
+                org_name=org_name,
+                kind=kind,
+                unit_amount_cents=int(cents),
+                existing_price_id=existing_price_id,
+                previous_unit_amount_cents=prev_amounts.get(kind),
+            )
+
+        row.stripe_flat_price_id = _sync_price(
+            kind='flat', enabled=row.flat_enabled, existing_price_id=row.stripe_flat_price_id
+        )
+        row.stripe_exports_price_id = _sync_price(
+            kind='exports', enabled=row.exports_enabled, existing_price_id=row.stripe_exports_price_id
+        )
+        row.stripe_api_calls_price_id = _sync_price(
+            kind='api_calls', enabled=row.api_calls_enabled, existing_price_id=row.stripe_api_calls_price_id
         )
 
-    row.stripe_flat_price_id = _sync_price(
-        kind='flat', enabled=row.flat_enabled, existing_price_id=row.stripe_flat_price_id
-    )
-    row.stripe_exports_price_id = _sync_price(
-        kind='exports', enabled=row.exports_enabled, existing_price_id=row.stripe_exports_price_id
-    )
-    row.stripe_api_calls_price_id = _sync_price(
-        kind='api_calls', enabled=row.api_calls_enabled, existing_price_id=row.stripe_api_calls_price_id
-    )
+        terms = dict(row.terms_json) if isinstance(row.terms_json, dict) else {}
+        terms['amounts_cents'] = {k: v for k, v in next_amounts.items() if v is not None}
+        row.terms_json = terms
 
-    terms = dict(row.terms_json) if isinstance(row.terms_json, dict) else {}
-    terms['amounts_cents'] = {k: v for k, v in next_amounts.items() if v is not None}
-    row.terms_json = terms
-
-    if (
-        row.status == 'setup_required'
-        and (row.flat_enabled or row.exports_enabled or row.api_calls_enabled)
-        and _is_mock()
-    ):
-        # Mock path: invent ids so local UI can proceed without Stripe.
-        if not row.stripe_customer_id:
-            row.stripe_customer_id = f'mock_cus_{organization_id}'
-        if not row.stripe_subscription_id:
-            row.stripe_subscription_id = f'mock_sub_{organization_id}'
-        row.status = 'active'
-        # Live path: leave setup_required until Checkout completes via webhook.
+        if (
+            row.status == 'setup_required'
+            and (row.flat_enabled or row.exports_enabled or row.api_calls_enabled)
+            and _is_mock()
+        ):
+            # Mock path: invent ids so local UI can proceed without Stripe.
+            if not row.stripe_customer_id:
+                row.stripe_customer_id = f'mock_cus_{organization_id}'
+            if not row.stripe_subscription_id:
+                row.stripe_subscription_id = f'mock_sub_{organization_id}'
+            row.status = 'active'
+            # Live path: leave setup_required until Checkout completes via webhook.
 
     db.session.add(
         BillingAdminEvent(

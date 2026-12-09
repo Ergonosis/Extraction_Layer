@@ -91,6 +91,14 @@ def _institution_name(client, access_token: str) -> str | None:
 
 def create_link_token(*, user_id: int, organization_id: int) -> dict:
     """Create a Plaid Link token and mark the integration as connecting."""
+    from src.billing.entitlement import EntitlementError
+    from src.billing.hooks import require_commercial_access
+
+    try:
+        require_commercial_access(organization_id, user_id=user_id)
+    except EntitlementError as exc:
+        raise PlaidServiceError(exc.user_message, status_code=403) from exc
+
     integration = _plaid_integration(user_id=user_id, organization_id=organization_id)
     client = get_plaid_client()
 
@@ -129,6 +137,14 @@ def create_link_token(*, user_id: int, organization_id: int) -> dict:
 
 def exchange_public_token(*, user_id: int, organization_id: int, public_token: object) -> dict:
     """Exchange public_token → access_token; store only Fernet ciphertext."""
+    from src.billing.entitlement import EntitlementError
+    from src.billing.hooks import require_commercial_access
+
+    try:
+        require_commercial_access(organization_id, user_id=user_id)
+    except EntitlementError as exc:
+        raise PlaidServiceError(exc.user_message, status_code=403) from exc
+
     token = _validate_public_token(public_token)
     integration = _plaid_integration(user_id=user_id, organization_id=organization_id)
 
@@ -299,12 +315,12 @@ def run_export(
     Never returns or logs the access token.
     """
     from src.billing.entitlement import EntitlementError
-    from src.billing.hooks import record_export_usage, require_entitled
+    from src.billing.hooks import record_export_usage, require_commercial_access
 
     try:
-        require_entitled(organization_id)
+        require_commercial_access(organization_id, user_id=user_id)
     except EntitlementError as exc:
-        raise PlaidServiceError('Billing access suspended for this organization', status_code=403) from exc
+        raise PlaidServiceError(exc.user_message, status_code=403) from exc
 
     integration = _plaid_integration(user_id=user_id, organization_id=organization_id)
     cred = integration.plaid_credential

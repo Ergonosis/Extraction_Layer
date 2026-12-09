@@ -18,6 +18,7 @@ import { useToast } from '../context/ToastContext'
 import './AdminBillingPage.css'
 
 type FormState = {
+  free_account: boolean
   flat_enabled: boolean
   exports_enabled: boolean
   api_calls_enabled: boolean
@@ -30,6 +31,7 @@ type FormState = {
 }
 
 const emptyForm = (): FormState => ({
+  free_account: false,
   flat_enabled: false,
   exports_enabled: false,
   api_calls_enabled: false,
@@ -45,6 +47,7 @@ function formFromDetail(detail: AdminOrgDetail): FormState {
   const b = detail.billing
   if (!b) return emptyForm()
   return {
+    free_account: Boolean(b.free_account),
     flat_enabled: b.flat_enabled,
     exports_enabled: b.exports_enabled,
     api_calls_enabled: b.api_calls_enabled,
@@ -150,6 +153,7 @@ export function AdminBillingPage() {
     setBusy(true)
     try {
       const next = await saveAdminBillingOrg(selectedId, {
+        free_account: form.free_account,
         flat_enabled: form.flat_enabled,
         exports_enabled: form.exports_enabled,
         api_calls_enabled: form.api_calls_enabled,
@@ -273,11 +277,22 @@ export function AdminBillingPage() {
               <h2>{detail.name}</h2>
               <p className='admin-billing-muted'>
                 Status: {detail.billing?.status ?? 'setup_required'} · Entitlement:{' '}
-                {detail.billing?.entitlement ?? 'enabled'} · Usage: {detail.usage.exports} exports /{' '}
+                {detail.billing?.entitlement ?? 'enabled'}
+                {form.free_account ? ' · Free account' : ''} · Usage: {detail.usage.exports} exports /{' '}
                 {detail.usage.api_calls} API calls
               </p>
 
-              <fieldset className='admin-billing-fieldset' disabled={busy}>
+              <label className='admin-check'>
+                <input
+                  type='checkbox'
+                  checked={form.free_account}
+                  disabled={busy}
+                  onChange={e => setForm(f => ({ ...f, free_account: e.target.checked }))}
+                />
+                Free Account (no payment method required; all features unlocked)
+              </label>
+
+              <fieldset className='admin-billing-fieldset' disabled={busy || form.free_account}>
                 <legend>Meters</legend>
                 <label className='admin-check'>
                   <input
@@ -312,6 +327,7 @@ export function AdminBillingPage() {
                     type='number'
                     min={0}
                     value={form.included_exports}
+                    disabled={busy || form.free_account}
                     onChange={e => setForm(f => ({ ...f, included_exports: Number(e.target.value) || 0 }))}
                   />
                 </label>
@@ -321,12 +337,13 @@ export function AdminBillingPage() {
                     type='number'
                     min={0}
                     value={form.included_api_calls}
+                    disabled={busy || form.free_account}
                     onChange={e => setForm(f => ({ ...f, included_api_calls: Number(e.target.value) || 0 }))}
                   />
                 </label>
               </div>
 
-              <fieldset className='admin-billing-fieldset' disabled={busy}>
+              <fieldset className='admin-billing-fieldset' disabled={busy || form.free_account}>
                 <legend>USD prices (creates Stripe Prices on save)</legend>
                 <p className='admin-billing-muted'>
                   Type dollar amounts (e.g. 100 or 2.50). Saving creates Stripe catalog prices and stores the resulting{' '}
@@ -384,6 +401,7 @@ export function AdminBillingPage() {
                 <textarea
                   rows={6}
                   value={form.terms_markdown}
+                  disabled={busy || form.free_account}
                   onChange={e => setForm(f => ({ ...f, terms_markdown: e.target.value }))}
                   placeholder='Monthly platform fee + usage…'
                 />
@@ -391,33 +409,35 @@ export function AdminBillingPage() {
 
               <div className='admin-disputes'>
                 <h3>Disputes</h3>
-                <p className='admin-billing-muted'>
-                  Local flag: {hasOpenDispute ? 'open dispute on file' : 'no open dispute flag'}
-                  {disputesMock ? ' · Mock mode (no live disputes)' : ''}
-                </p>
-                {disputes.length === 0 ?
-                  <p className='admin-billing-muted'>No Stripe disputes returned for this customer.</p>
-                : <ul className='admin-dispute-list'>
-                    {disputes.map(d => (
-                      <li key={d.id}>
-                        <div className='admin-dispute-row'>
-                          <strong>{d.status || 'unknown'}</strong>
-                          <span>{formatDisputeMoney(d.amount, d.currency)}</span>
-                          <span>{d.reason || '—'}</span>
-                          <span>Opened {formatUnix(d.created)}</span>
-                          {d.evidence_due_by ?
-                            <span>Evidence due {formatUnix(d.evidence_due_by)}</span>
-                          : null}
-                          {d.dashboard_url ?
-                            <a href={d.dashboard_url} target='_blank' rel='noreferrer'>
-                              Open in Stripe
-                            </a>
-                          : null}
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                }
+                <fieldset disabled={busy || form.free_account}>
+                  <p className='admin-billing-muted'>
+                    Local flag: {hasOpenDispute ? 'open dispute on file' : 'no open dispute flag'}
+                    {disputesMock ? ' · Mock mode (no live disputes)' : ''}
+                  </p>
+                  {disputes.length === 0 ?
+                    <p className='admin-billing-muted'>No Stripe disputes returned for this customer.</p>
+                  : <ul className='admin-dispute-list'>
+                      {disputes.map(d => (
+                        <li key={d.id}>
+                          <div className='admin-dispute-row'>
+                            <strong>{d.status || 'unknown'}</strong>
+                            <span>{formatDisputeMoney(d.amount, d.currency)}</span>
+                            <span>{d.reason || '—'}</span>
+                            <span>Opened {formatUnix(d.created)}</span>
+                            {d.evidence_due_by ?
+                              <span>Evidence due {formatUnix(d.evidence_due_by)}</span>
+                            : null}
+                            {d.dashboard_url ?
+                              <a href={d.dashboard_url} target='_blank' rel='noreferrer'>
+                                Open in Stripe
+                              </a>
+                            : null}
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  }
+                </fieldset>
               </div>
 
               <div className='admin-billing-actions'>
@@ -427,7 +447,7 @@ export function AdminBillingPage() {
                 <button
                   type='button'
                   className='admin-btn admin-btn-secondary'
-                  disabled={busy}
+                  disabled={busy || form.free_account}
                   onClick={() => void onResume()}
                 >
                   Resume access
@@ -438,14 +458,14 @@ export function AdminBillingPage() {
                     type='text'
                     value={refundInvoiceId}
                     placeholder='in_…'
-                    disabled={busy}
+                    disabled={busy || form.free_account}
                     onChange={e => setRefundInvoiceId(e.target.value)}
                   />
                 </label>
                 <button
                   type='button'
                   className='admin-btn admin-btn-secondary'
-                  disabled={busy}
+                  disabled={busy || form.free_account}
                   onClick={() => void onRefund()}
                 >
                   Record mock refund

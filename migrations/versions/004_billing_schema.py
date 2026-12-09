@@ -50,6 +50,7 @@ def upgrade():
             past_due_since TIMESTAMP WITH TIME ZONE,
             suspend_after TIMESTAMP WITH TIME ZONE,
             entitlement VARCHAR(32) NOT NULL DEFAULT 'enabled',
+            free_account BOOLEAN NOT NULL DEFAULT FALSE,
             has_open_dispute BOOLEAN NOT NULL DEFAULT FALSE,
             dispute_opened_at TIMESTAMP WITH TIME ZONE,
             pm_brand VARCHAR(32),
