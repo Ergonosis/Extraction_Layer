@@ -101,7 +101,9 @@ def test_upload_blocks_without_commercial_access(upload_client: UploadClient, mo
     _sign_in(client)
     response = _post(client)
     assert response.status_code == 403
-    assert 'Payment plan and payment method' in response.get_json()['error']
+    body = response.get_json()
+    assert body['error'] == 'ENTITLEMENT_ERR'
+    assert 'Payment plan and payment method' in body['detail']
     storage.assert_not_called()
 
 

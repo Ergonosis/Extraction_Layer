@@ -90,8 +90,8 @@ def test_suspended_blocks_even_when_free(monkeypatch: pytest.MonkeyPatch):
 
 
 def test_platform_admin_does_not_bypass(monkeypatch: pytest.MonkeyPatch):
+    """User object is ignored for the gate; setup_required still blocks."""
     _patch_row(monkeypatch, _billing(status='setup_required'))
-    monkeypatch.setattr('src.billing.entitlement.user_is_platform_admin', lambda user: True)
     with pytest.raises(EntitlementError) as exc:
         assert_commercial_access(1, user=SimpleNamespace(email='admin@example.com', ms_oid=None))
     assert exc.value.reason == 'setup_required'
