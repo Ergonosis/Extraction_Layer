@@ -26,7 +26,6 @@ export let getNpxCmd = () => {
   }
 
   getNpxCmd = () => detectedCmd
-
   return detectedCmd
 }
 
