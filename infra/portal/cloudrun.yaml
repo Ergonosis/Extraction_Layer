@@ -21,9 +21,8 @@ spec:
       containerConcurrency: 8
       timeoutSeconds: 60
       containers:
-        # GitHub Actions replaces this mutable placeholder with an immutable digest.
         - name: api
-          image: __DOCKER_IMAGE_NAME_PLACEHOLDER__:latest
+          image: __DOCKER_IMAGE_NAME_PLACEHOLDER__:latest # GitHub Actions replaces this placeholder with an actual value
           ports:
             - name: http1
               containerPort: 8080
@@ -119,7 +118,7 @@ spec:
             - --health-check
             - --http-address=0.0.0.0
             - --http-port=9090
-            - __CLOUD_SQL_INSTANCE_PLACEHOLDER__
+            - __CLOUD_SQL_INSTANCE_PLACEHOLDER__ # GitHub Actions replaces this placeholder with an actual value
           volumeMounts:
             - name: sql-socket
               mountPath: /cloudsql
