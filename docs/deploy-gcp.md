@@ -55,9 +55,22 @@ Acceptance: browser SSO, consent, optional tenant allowlist, and Graph connect s
 2. **Artifact Registry** (Docker) for the API image.
 3. **Cloud SQL (Postgres)** private IP, Direct VPC egress from Cloud Run (no VPC Connector).
 4. **Runtime service account** with `secretmanager.secretAccessor` and `cloudsql.client`.
-5. **Secrets** in Secret Manager (Portal IDs): `EXTRACTION_PORTAL_FLASK_SECRET_KEY`, `EXTRACTION_PORTAL_FERNET_KEY`, `EXTRACTION_PORTAL_DATABASE_URL`, `EXTRACTION_PORTAL_MSGRAPH_CLIENT_SECRET`, `EXTRACTION_PORTAL_PLAID_CLIENT_ID`, `EXTRACTION_PORTAL_PLAID_SANDBOX_SECRET`, `EXTRACTION_PORTAL_PLAID_PRODUCTION_SECRET`, `PLAID_ENV`, `EXTRACTION_PORTAL_STRIPE_SANDBOX_SECRET`, `EXTRACTION_PORTAL_STRIPE_SANDBOX_WEBHOOK_SECRET`, `EXTRACTION_PORTAL_STRIPE_PRODUCTION_SECRET`, `EXTRACTION_PORTAL_STRIPE_PRODUCTION_WEBHOOK_SECRET`.
+5. **Secrets** in Secret Manager (Portal IDs): `EXTRACTION_PORTAL_FLASK_SECRET_KEY`, `EXTRACTION_PORTAL_FERNET_KEY`, `EXTRACTION_PORTAL_DATABASE_URL`, `EXTRACTION_PORTAL_MSGRAPH_CLIENT_SECRET`, `EXTRACTION_PORTAL_PLAID_CLIENT_ID`, `EXTRACTION_PORTAL_PLAID_SANDBOX_SECRET`, `EXTRACTION_PORTAL_PLAID_PRODUCTION_SECRET`, `PLAID_ENV`, `EXTRACTION_PORTAL_STRIPE_SANDBOX_SECRET`, `EXTRACTION_PORTAL_STRIPE_SANDBOX_WEBHOOK_SECRET`, `EXTRACTION_PORTAL_STRIPE_PRODUCTION_SECRET`, `EXTRACTION_PORTAL_STRIPE_PRODUCTION_WEBHOOK_SECRET`, `EXTRACTION_PORTAL_WEALTHBOX_ACCESS_TOKEN`, `EXTRACTION_PORTAL_WEALTHBOX_ORGANIZATION_ID`.
 6. **Firebase:** use `GCP_PROJECT_ID` from `.env` with the deployment command's `--project` flag; keep `firebase.json` `run.serviceId` / `region` aligned with Cloud Run.
 7. **GitHub WIF** bindings for the repository (backend + Firebase deploy SA as configured in workflows).
+
+## CRM integration
+
+Before deploying the CRM integration, create both Wealthbox secrets in Secret Manager and grant the runtime service account access to them:
+
+- `EXTRACTION_PORTAL_WEALTHBOX_ACCESS_TOKEN`: the first customer's Wealthbox personal API access token.
+- `EXTRACTION_PORTAL_WEALTHBOX_ORGANIZATION_ID`: the portal organization ID allowed to use that token.
+
+Add a `crm_settings` row for that organization with `provider='wealthbox'`, `status='connected'`, `auth_type='personal_token'`, and `credential_ref='EXTRACTION_PORTAL_WEALTHBOX_ACCESS_TOKEN'`. For local development, set both variables in the local environment and run:
+
+```powershell
+uv run python -m scripts.seed_crm_settings --organization-id <id>
+```
 
 ## Release order
 

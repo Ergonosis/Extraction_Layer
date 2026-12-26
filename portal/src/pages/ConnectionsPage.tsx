@@ -4,6 +4,7 @@ import { userFacingApiError } from '../api/errors'
 import { fetchIntegrations, type Integration } from '../api/integrations'
 import { msgraphStatus } from '../api/msgraph'
 import { plaidStatus } from '../api/plaid'
+import { CrmCards } from '../components/CrmCards'
 import { IntegrationCard } from '../components/IntegrationCard'
 import { UnificationAuditPanel } from '../components/UnificationAuditPanel'
 import { useToast } from '../context/ToastContext'
@@ -119,18 +120,17 @@ export function ConnectionsPage() {
         </p>
       )}
 
-      {integrations && integrations.length > 0 && (
-        <div className='connections-grid'>
-          {integrations.map(item => (
-            <IntegrationCard
-              key={item.provider}
-              integration={item}
-              onPlaidUpdated={item.provider === 'plaid' ? upsertIntegration : undefined}
-              onMsGraphUpdated={item.provider === 'msgraph' ? upsertIntegration : undefined}
-            />
-          ))}
-        </div>
-      )}
+      <div className='connections-grid'>
+        {integrations?.map(item => (
+          <IntegrationCard
+            key={item.provider}
+            integration={item}
+            onPlaidUpdated={item.provider === 'plaid' ? upsertIntegration : undefined}
+            onMsGraphUpdated={item.provider === 'msgraph' ? upsertIntegration : undefined}
+          />
+        ))}
+        <CrmCards />
+      </div>
 
       <UnificationAuditPanel />
     </div>
