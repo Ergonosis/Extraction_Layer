@@ -104,6 +104,7 @@ class EnvConfig(TypedDict):
     MIGRATION_ADVISORY_LOCK_ID: int
     ERG_UNIFICATION_JOB_NAME: str
     ERG_AUDITING_JOB_NAME: str
+    GCS_BUCKET_NAME: str
     FLASK_ENV: Literal['production', 'development']
     APP_ENV: Literal['dev', 'staging', 'prod']
     SESSION_BACKEND: str

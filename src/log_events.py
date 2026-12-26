@@ -1,7 +1,8 @@
-from enum import Enum
+from enum import Enum, auto
 
 
 class LogEvent(Enum):
-    UPLOAD_CSV = 'upload_csv'
-    PIPELINE_RUN = 'pipeline_run'
-    GET_REQUEST_ORIGIN = 'get_request_origin'
+    READY_PROBE = auto()
+    UPLOAD_CSV = auto()
+    PIPELINE_RUN = auto()
+    GET_REQUEST_ORIGIN = auto()

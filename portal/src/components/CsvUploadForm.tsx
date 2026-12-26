@@ -8,6 +8,7 @@ import { useToast } from '../context/ToastContext'
 const inputClassName = 'w-full min-w-0 rounded-md border border-slate-300 bg-white px-3 py-2.5'
 
 const MAX_UPLOAD_BYTES = Number.parseInt(__ENV_CONFIG_BACKEND__.MAX_UPLOAD_BYTES)
+const isStaging = __ENV_CONFIG_BACKEND__.APP_ENV === 'staging'
 const maxUploadSize = `${(MAX_UPLOAD_BYTES / 1024 ** 2).toLocaleString('en-US')} MiB`
 const fileTooLargeError = `Choose a CSV file smaller than ${maxUploadSize}.`
 
@@ -114,12 +115,22 @@ export function CsvUploadForm({ uploading, setUploading, pipelineBusy }: CsvUplo
             required
           />
 
-          <button
-            className='cursor-pointer justify-self-start rounded-md bg-blue-600 px-5 py-2.5 font-semibold text-white disabled:cursor-wait disabled:opacity-60'
-            type='submit'
-          >
-            {uploading ? 'Uploading…' : 'Upload CSV'}
-          </button>
+          <div className='flex flex-wrap items-center gap-3'>
+            <button
+              className='cursor-pointer rounded-md bg-blue-600 px-5 py-2.5 font-semibold text-white disabled:cursor-wait disabled:opacity-60'
+              type='submit'
+            >
+              {uploading ? 'Uploading…' : 'Upload CSV'}
+            </button>
+            {isStaging && (
+              <p
+                className='rounded-md border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-sm font-medium text-amber-900'
+                role='alert'
+              >
+                Warning: Staging environment — uploads go to the staging GCS bucket and are separate from production.
+              </p>
+            )}
+          </div>
         </fieldset>
       </form>
 

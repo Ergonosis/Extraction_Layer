@@ -3,7 +3,7 @@
 
 from enum import StrEnum
 from http import HTTPStatus
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 import structlog
 from flask import Blueprint, jsonify, session
@@ -113,14 +113,14 @@ def pipeline_start(stage: str):
 
     job_name = env_config[_STAGE_JOB_ENV_KEYS[stage]]
     response, status_code = _trigger_job(stage, job_name)
-    exc_info = response.pop('exc_info', None)
+    exc_info = cast(Exception, response.pop('exc_info', None))
 
     if status_code >= 500:
-        logger.error(LogEvent.PIPELINE_RUN.value, exc_info=exc_info, **response)
+        logger.error(f'[{LogEvent.PIPELINE_RUN.name}] {response["error"]} {exc_info}', exc_info=exc_info, **response)
         response = {'error': HTTPStatus(500).phrase}
     elif status_code >= 400:
-        logger.warning(LogEvent.PIPELINE_RUN.value, exc_info=exc_info, **response)
+        logger.warning(f'[{LogEvent.PIPELINE_RUN.name}] {response["error"]} {exc_info}', exc_info=exc_info, **response)
     else:
-        logger.info(LogEvent.PIPELINE_RUN.value, **response)
+        logger.info(f'[{LogEvent.PIPELINE_RUN.name}]', **response)
 
     return jsonify(response), status_code

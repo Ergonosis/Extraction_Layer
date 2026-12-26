@@ -78,7 +78,7 @@ def _upload_logs(capfdbinary: pytest.CaptureFixture[bytes]) -> list[dict[str, An
     return [
         entry
         for line in capfdbinary.readouterr().out.splitlines()
-        if line and (entry := msgspec.json.decode(line)).get('message') == upload.LogEvent.UPLOAD_CSV.value
+        if line and (entry := msgspec.json.decode(line)).get('message') == upload.LogEvent.UPLOAD_CSV.name
     ]
 
 
@@ -149,8 +149,9 @@ def test_upload_preserves_canonical_paths_and_metadata_only_audit(
     upload_client: UploadClient, capfdbinary: pytest.CaptureFixture[bytes], csv_type: str, content: bytes, path: str
 ) -> None:
     client, storage = upload_client
+    bucket_name = env_config['GCS_BUCKET_NAME']
     bucket = storage.return_value.bucket.return_value
-    bucket.name = 'ergonosis-data'
+    bucket.name = bucket_name
     blob = bucket.blob
     blob.return_value.bucket = bucket
     blob.return_value.name = path
@@ -158,8 +159,8 @@ def test_upload_preserves_canonical_paths_and_metadata_only_audit(
     response = _post(client, content=content, csv_type=csv_type)
 
     assert response.status_code == 200
-    assert response.json == {'uri': f'gs://ergonosis-data/{path}', 'row_count': 1}
-    storage.return_value.bucket.assert_called_once_with('ergonosis-data')
+    assert response.json == {'uri': f'gs://{bucket_name}/{path}', 'row_count': 1}
+    storage.return_value.bucket.assert_called_once_with(bucket_name)
     assert [call.args[0] for call in blob.call_args_list] == [path, path.removesuffix('.csv') + '_upload_log.json']
     data, audit = blob.return_value.upload_from_string.call_args_list
     assert data.args == (content,)
@@ -169,7 +170,7 @@ def test_upload_preserves_canonical_paths_and_metadata_only_audit(
     assert metadata.pop('uploaded_at')
     assert metadata == {'user': '1', 'csv_type': csv_type, 'original_filename': 'data.csv', 'row_count': 1}
     [log] = _upload_logs(capfdbinary)
-    assert log['message'] == upload.LogEvent.UPLOAD_CSV.value
+    assert log['message'] == upload.LogEvent.UPLOAD_CSV.name
     assert log['severity'] == 'INFO'
     assert log['route'] == '/api/upload'
     assert log['user_id'] == 1
@@ -208,7 +209,7 @@ def test_invalid_upload_does_not_write(
     assert response.json == {'error': error_code.value}
     storage.assert_not_called()
     [log] = _upload_logs(capfdbinary)
-    assert log['message'] == upload.LogEvent.UPLOAD_CSV.value
+    assert log['message'] == upload.LogEvent.UPLOAD_CSV.name
     assert log['severity'] == 'WARNING'
     assert log['error'] == error_code.value
     assert 'exc_info' not in response.json
