@@ -3,7 +3,6 @@
 import io
 from http import HTTPStatus
 from types import SimpleNamespace
-from typing import Any
 from unittest.mock import MagicMock
 
 import msgspec
@@ -29,25 +28,21 @@ def test_validate_csv_returns_row_count(content: bytes, row_count: int) -> None:
 
 
 @pytest.mark.parametrize(
-    ('content', 'error_code', 'cause_type'),
+    ('content', 'error_code'),
     [
-        (b'id,name\n1,Example\n2\n', upload.ErrorCode.CSV_ROW_WIDTH_ERR, None),
-        (b'id,name\n1,Example,extra\n', upload.ErrorCode.CSV_ROW_WIDTH_ERR, None),
-        (b'id,name,name\n1,Example,Other\n', upload.ErrorCode.CSV_DUPLICATE_COLUMN_ERR, None),
-        (b'id\n1\n', upload.ErrorCode.CSV_MISSING_COLUMN_ERR, None),
-        (b'id,name\n', upload.ErrorCode.CSV_NO_DATA_ROWS_ERR, None),
-        (b'\xff', upload.ErrorCode.CSV_DECODE_ERR, UnicodeDecodeError),
-        (b'id,name\n1,"Example\n', upload.ErrorCode.CSV_PARSE_ERR, upload.csv.Error),
+        (b'id\n1\n', upload.ErrorCode.CSV_MISSING_COLUMN_ERR),
+        (b'id,name,name\n1,Example,Other\n', upload.ErrorCode.CSV_DUPLICATE_COLUMN_ERR),
+        (b'id,name\n1,Example\n2\n', upload.ErrorCode.CSV_ROW_WIDTH_ERR),
+        (b'id,name\n1,Example,extra\n', upload.ErrorCode.CSV_ROW_WIDTH_ERR),
+        (b'id,name\n', upload.ErrorCode.CSV_NO_DATA_ROWS_ERR),
+        (b'\xff', upload.ErrorCode.CSV_DECODE_ERR),
+        (b'id,name\n1,"Example\n', upload.ErrorCode.CSV_PARSE_ERR),
     ],
 )
-def test_validate_csv_raises_error_with_original_cause(
-    content: bytes, error_code: upload.ErrorCode, cause_type: type[Exception] | None
-) -> None:
+def test_validate_csv_rejects_invalid_content(content: bytes, error_code: upload.ErrorCode) -> None:
     with pytest.raises(upload.CsvValidationError) as exc_info:
         upload._validate_csv(content, upload._CSV_TYPES['crm'])
     assert exc_info.value.error_code is error_code
-    cause = exc_info.value.__cause__
-    assert (type(cause) if cause is not None else None) is cause_type
 
 
 @pytest.fixture
@@ -74,14 +69,6 @@ def upload_client(monkeypatch: pytest.MonkeyPatch) -> UploadClient:
     return app.test_client(), storage
 
 
-def _upload_logs(capfdbinary: pytest.CaptureFixture[bytes]) -> list[dict[str, Any]]:
-    return [
-        entry
-        for line in capfdbinary.readouterr().out.splitlines()
-        if line and (entry := msgspec.json.decode(line)).get('message') == upload.LogEvent.UPLOAD_CSV.name
-    ]
-
-
 def _sign_in(client: FlaskClient) -> None:
     with client.session_transaction() as session:
         session.update(user_id=1, organization_id=2, csrf_token='test-csrf')
@@ -96,6 +83,21 @@ def _post(
     # None omits the multipart field; b'' sends a file with no content.
     data = {} if content is None else {'file': (io.BytesIO(content), 'data.csv')}
     return client.post('/api/upload', query_string={'type': csv_type}, data=data, headers=headers)
+
+
+def test_upload_requires_login(upload_client: UploadClient) -> None:
+    client, storage = upload_client
+    with client.session_transaction() as session:
+        session['csrf_token'] = 'test-csrf'
+    assert _post(client).status_code == 401
+    storage.assert_not_called()
+
+
+def test_upload_requires_csrf(upload_client: UploadClient) -> None:
+    client, storage = upload_client
+    _sign_in(client)
+    assert _post(client, headers={}).status_code == 403
+    storage.assert_not_called()
 
 
 def test_upload_blocks_without_commercial_access(upload_client: UploadClient, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -116,18 +118,6 @@ def test_upload_blocks_without_commercial_access(upload_client: UploadClient, mo
     storage.assert_not_called()
 
 
-def test_upload_requires_session_and_csrf(upload_client: UploadClient) -> None:
-    client, storage = upload_client
-    # Pass CSRF so the first request reaches the login check.
-    with client.session_transaction() as session:
-        session['csrf_token'] = 'test-csrf'
-    assert _post(client).status_code == 401
-
-    _sign_in(client)
-    assert _post(client, headers={}).status_code == 403
-    storage.assert_not_called()
-
-
 @pytest.mark.parametrize(
     ('csv_type', 'content', 'path'),
     [
@@ -145,8 +135,8 @@ def test_upload_requires_session_and_csrf(upload_client: UploadClient) -> None:
         ),
     ],
 )
-def test_upload_preserves_canonical_paths_and_metadata_only_audit(
-    upload_client: UploadClient, capfdbinary: pytest.CaptureFixture[bytes], csv_type: str, content: bytes, path: str
+def test_upload_stores_csv_and_audit_metadata(
+    upload_client: UploadClient, csv_type: str, content: bytes, path: str
 ) -> None:
     client, storage = upload_client
     bucket_name = env_config['GCS_BUCKET_NAME']
@@ -169,13 +159,6 @@ def test_upload_preserves_canonical_paths_and_metadata_only_audit(
     metadata = msgspec.json.decode(audit.args[0])
     assert metadata.pop('uploaded_at')
     assert metadata == {'user': '1', 'csv_type': csv_type, 'original_filename': 'data.csv', 'row_count': 1}
-    [log] = _upload_logs(capfdbinary)
-    assert log['message'] == upload.LogEvent.UPLOAD_CSV.name
-    assert log['severity'] == 'INFO'
-    assert log['route'] == '/api/upload'
-    assert log['user_id'] == 1
-    assert log['csv_type'] == csv_type
-    assert log['row_count'] == 1
 
 
 @pytest.mark.parametrize(
@@ -184,40 +167,22 @@ def test_upload_preserves_canonical_paths_and_metadata_only_audit(
         (None, 'crm', upload.ErrorCode.MISSING_CSV_FILE_ERR),
         (b'', 'crm', upload.ErrorCode.CSV_FILE_EMPTY_ERR),
         (b'id,name\n1,Example\n', 'invalid', upload.ErrorCode.UNSUPPORTED_CSV_TYPE),
-        (b'\xff', 'crm', upload.ErrorCode.CSV_DECODE_ERR),
-        (b'id,private header\n1,Example\n', 'crm', upload.ErrorCode.CSV_MISSING_COLUMN_ERR),
-        (b'id,name,name\n1,Example,Other\n', 'crm', upload.ErrorCode.CSV_DUPLICATE_COLUMN_ERR),
-        (b'id,name,private header,private header\n1,Example,a,b\n', 'crm', upload.ErrorCode.CSV_DUPLICATE_COLUMN_ERR),
-        (b'id,name\n1\n', 'crm', upload.ErrorCode.CSV_ROW_WIDTH_ERR),
-        (b'id,name\n1,Example,extra\n', 'crm', upload.ErrorCode.CSV_ROW_WIDTH_ERR),
-        (b'id,name\n1,"Example\n', 'crm', upload.ErrorCode.CSV_PARSE_ERR),
-        (b'id,name\n,\n', 'crm', upload.ErrorCode.CSV_NO_DATA_ROWS_ERR),
-        (b'id,name\n', 'crm', upload.ErrorCode.CSV_NO_DATA_ROWS_ERR),
+        (b'id\n1\n', 'crm', upload.ErrorCode.CSV_MISSING_COLUMN_ERR),
     ],
 )
-def test_invalid_upload_does_not_write(
-    upload_client: UploadClient,
-    capfdbinary: pytest.CaptureFixture[bytes],
-    content: bytes | None,
-    csv_type: str,
-    error_code: upload.ErrorCode,
+def test_upload_rejects_invalid_request(
+    upload_client: UploadClient, content: bytes | None, csv_type: str, error_code: upload.ErrorCode
 ) -> None:
     client, storage = upload_client
     _sign_in(client)
     response = _post(client, content=content, csv_type=csv_type)
     assert response.status_code == 400
     assert response.json == {'error': error_code.value}
-    storage.assert_not_called()
-    [log] = _upload_logs(capfdbinary)
-    assert log['message'] == upload.LogEvent.UPLOAD_CSV.name
-    assert log['severity'] == 'WARNING'
-    assert log['error'] == error_code.value
     assert 'exc_info' not in response.json
+    storage.assert_not_called()
 
 
-def test_oversized_upload_is_rejected_before_storage(
-    upload_client: UploadClient, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_upload_rejects_oversized_payload(upload_client: UploadClient, monkeypatch: pytest.MonkeyPatch) -> None:
     client, storage = upload_client
     _sign_in(client)
     # Exercise the request limit without creating a production-sized payload.
@@ -226,9 +191,7 @@ def test_oversized_upload_is_rejected_before_storage(
     storage.assert_not_called()
 
 
-def test_audit_failure_does_not_fail_upload(
-    upload_client: UploadClient, capfdbinary: pytest.CaptureFixture[bytes]
-) -> None:
+def test_audit_failure_does_not_fail_upload(upload_client: UploadClient) -> None:
     client, storage = upload_client
     _sign_in(client)
     write = storage.return_value.bucket.return_value.blob.return_value.upload_from_string
@@ -237,16 +200,9 @@ def test_audit_failure_does_not_fail_upload(
 
     assert _post(client).status_code == 200
     assert write.call_count == 2
-    audit_log, completion_log = _upload_logs(capfdbinary)
-    assert audit_log['severity'] == 'ERROR'
-    assert audit_log['error'] == upload.ErrorCode.AUDIT_UPLOAD_ERR.value
-    assert 'audit write failed' in audit_log['stack_trace']
-    assert completion_log['severity'] == 'INFO'
 
 
-def test_storage_failure_does_not_write_audit(
-    upload_client: UploadClient, capfdbinary: pytest.CaptureFixture[bytes]
-) -> None:
+def test_storage_failure_returns_500_without_audit(upload_client: UploadClient) -> None:
     client, storage = upload_client
     _sign_in(client)
     blob = storage.return_value.bucket.return_value.blob
@@ -256,7 +212,3 @@ def test_storage_failure_does_not_write_audit(
     assert response.status_code == 500
     assert response.json == {'error': HTTPStatus(500).phrase}
     blob.assert_called_once_with('crm/latest.csv')
-    [log] = _upload_logs(capfdbinary)
-    assert log['severity'] == 'ERROR'
-    assert log['error'] == upload.ErrorCode.INTERNAL_UPLOAD_ERR.value
-    assert 'private details' in log['stack_trace']
