@@ -5,31 +5,30 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "bun check -b -i && vite build",
     "lint:onlyerr": "bun lint --quiet",
     "lint:fix": "bun lint --fix --fix-suggestions",
     "lint:fix:danger": "bun run lint:fix --fix-dangerously",
     "preview": "vite preview",
     "preinstall": "npx --yes only-allow bun",
-    "prepare": "cd \"$(git rev-parse --show-toplevel)\" && npx --yes simple-git-hooks"
+    "prepare": "cd \"$(git rev-parse --show-toplevel)\" && bun x simple-git-hooks"
   },
   "dependencies": {
-    "axios": "^1.22.0",
+    "axios": "^1.23.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-plaid-link": "^5.0.0",
-    "react-router-dom": "^7.18.7"
+    "react-router-dom": "^7.18.8"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
-    "@types/node": "^26.6.11",
-    "@types/react": "^19.3.3",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.1",
-    "oxc-transform-react": "^0.162.0",
+    "@vitejs/plugin-react": "^6.4",
+    "oxc-transform-react": "^0.164.0",
     "tailwindcss": "^4.3.5",
-    "typescript": "^7.0.2",
-    "vite": "^8.4.2"
+    "vite": "^8.4.6"
   },
   "devEngines": {
     "packageManager": {

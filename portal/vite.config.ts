@@ -11,7 +11,10 @@ import { defineConfig, type ResolvedConfig } from 'vite'
 import { validateEnvConfigBackend } from './env.ts'
 
 const __dirname = import.meta.dirname
-const envConfigBackend = parseEnv(readFileSync(path.join(__dirname, '../.env'), 'utf8'))
+const envConfigBackend = {
+  ...parseEnv(readFileSync(path.join(__dirname, '../.env'), 'utf8')),
+  APP_ENV: process.env.APP_ENV,
+}
 assert(validateEnvConfigBackend(envConfigBackend))
 
 // https://vite.dev/config/
@@ -51,7 +54,7 @@ function compressHTML() {
       viteConfig = cfg
     },
     closeBundle() {
-      spawn('bunx', ['html-minifier-next', '--input-dir=.', '--output-dir=.', '--preset=comprehensive'], {
+      spawn('bunx', ['html-minifier@>=5', '--input-dir=.', '--output-dir=.', '--preset=comprehensive'], {
         shell: false,
         env: { ...process.env },
         stdio: 'inherit',

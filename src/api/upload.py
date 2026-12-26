@@ -49,7 +49,6 @@ class _CsvSpec:
 bp = Blueprint('upload', __name__)
 
 
-_GCS_BUCKET = 'ergonosis-data'
 _GCS_TIMEOUT_SECONDS = 15
 _CSV_TYPES: dict[str, _CsvSpec] = {
     'crm': _CsvSpec(blob_path='crm/latest.csv', required_headers={'id', 'name'}),
@@ -102,7 +101,8 @@ def _validate_csv(content: bytes, csv_spec: _CsvSpec) -> int:
 def _store_csv(content: bytes, blob_path: str, *, csv_type: str, filename: str, user: str, row_count: int) -> str:
     from google.cloud import storage
 
-    bucket = storage.Client().bucket(_GCS_BUCKET)  # pyright: ignore[reportUnknownMemberType]
+    bucket_name = env_config['GCS_BUCKET_NAME']
+    bucket = storage.Client().bucket(bucket_name)  # pyright: ignore[reportUnknownMemberType]
     bucket.blob(blob_path).upload_from_string(  # pyright: ignore[reportUnknownMemberType]
         content, content_type='text/csv', timeout=_GCS_TIMEOUT_SECONDS
     )
@@ -120,11 +120,13 @@ def _store_csv(content: bytes, blob_path: str, *, csv_type: str, filename: str, 
         bucket.blob(audit_path).upload_from_string(  # pyright: ignore[reportUnknownMemberType]
             msgspec.json.encode(audit), content_type='application/json', timeout=_GCS_TIMEOUT_SECONDS
         )
-    except Exception:
+    except Exception as exc:
         # The CSV is already stored; an audit failure does not undo it.
-        logger.exception(event=LogEvent.UPLOAD_CSV.value, error=ErrorCode.AUDIT_UPLOAD_ERR)
+        logger.exception(
+            f'[{LogEvent.UPLOAD_CSV.name}] {ErrorCode.AUDIT_UPLOAD_ERR} {exc}', {'error': ErrorCode.AUDIT_UPLOAD_ERR}
+        )
 
-    return f'gs://{_GCS_BUCKET}/{blob_path}'
+    return f'gs://{bucket_name}/{blob_path}'
 
 
 def _upload_csv() -> tuple[dict[str, Any], int]:
@@ -185,11 +187,15 @@ def upload_csv():
     exc_info = response.pop('exc_info', None)
 
     if status_code >= 500:
-        logger.error(event=LogEvent.UPLOAD_CSV.value, exc_info=exc_info, **response)
+        logger.error(
+            event=f'[{LogEvent.UPLOAD_CSV.name}] {response["error"]} {exc_info}', exc_info=exc_info, **response
+        )
         response = {'error': HTTPStatus(500).phrase}
     elif status_code >= 400:
-        logger.warning(event=LogEvent.UPLOAD_CSV.value, exc_info=exc_info, **response)
+        logger.warning(
+            event=f'[{LogEvent.UPLOAD_CSV.name}] {response["error"]} {exc_info}', exc_info=exc_info, **response
+        )
     else:
-        logger.info(event=LogEvent.UPLOAD_CSV.value, **response)
+        logger.info(event=f'[{LogEvent.UPLOAD_CSV.name}]', **response)
 
     return jsonify(response), status_code

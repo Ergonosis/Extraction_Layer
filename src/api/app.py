@@ -20,6 +20,7 @@ from src.api.rate_limit import init_limiter, limiter
 from src.api.request_origin import get_google_networks, get_request_ip, get_request_origin
 from src.api.startup_migrate import is_migrations_applied, run_startup_migrations
 from src.env import env_config
+from src.log_events import LogEvent
 from src.logger import logger
 
 
@@ -178,7 +179,7 @@ def create_app(config_class=Config):
     def ready():
         route_pattern = request.url_rule.rule if request.url_rule else None
         try:
-            logger.info(f'[{route_pattern}] Connecting to db {db.engine.url} ...')
+            logger.info(f'[{LogEvent.READY_PROBE.name}] Connecting to db ...', {'url': db.engine.url})
             with db.engine.connect() as connection:
                 connection.execute(text('SELECT 1'))
         except SQLAlchemyError as exc:

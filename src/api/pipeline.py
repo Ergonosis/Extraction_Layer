@@ -1,16 +1,15 @@
-"""Start and monitor the shared unification/auditing workflow."""
+"""Start the unification or auditing Cloud Run Job."""
 # pyright: reportUnknownMemberType=false, reportUnknownVariableType=false, reportUnknownArgumentType=false
 
 from enum import StrEnum
-from http import HTTPMethod, HTTPStatus
-from typing import Any, Literal, overload
-from uuid import UUID
+from http import HTTPStatus
+from typing import Any, Literal, cast
 
 import structlog
 from flask import Blueprint, jsonify, session
 
 from src.api.auth.decorators import login_required
-from src.api.rate_limit import query_limit, strict_mutation_limit
+from src.api.rate_limit import strict_mutation_limit
 from src.env import env_config
 from src.log_events import LogEvent
 from src.logger import logger
@@ -27,36 +26,13 @@ class ErrorCode(StrEnum):
 
 
 bp = Blueprint('pipeline', __name__)
-_STATES = {'STATE_UNSPECIFIED', 'ACTIVE', 'SUCCEEDED', 'FAILED', 'CANCELLED', 'UNAVAILABLE', 'QUEUED'}
-_STAGES = {'run_unification': 'unification', 'run_auditing': 'auditing'}
+_STAGE_JOB_ENV_KEYS: dict[str, Literal['ERG_UNIFICATION_JOB_NAME', 'ERG_AUDITING_JOB_NAME']] = {
+    'unification': 'ERG_UNIFICATION_JOB_NAME',
+    'auditing': 'ERG_AUDITING_JOB_NAME',
+}
 
 
-def _execution_summary(data: Any) -> dict[str, Any]:
-    # Execution result/error payloads can contain pipeline data and must stay in GCP.
-    if not isinstance(data, dict):
-        raise TypeError(f'Expect response type to be dict, but got {type(data)}')
-    state = data.get('state')
-    if state not in _STATES:
-        raise ValueError(f'Expect [state] in {_STATES}, but got {state}')
-    name = data.get('name')
-    if not isinstance(name, str):
-        raise TypeError(f'Expect [name] to be type str, but got {type(name)}')
-    execution_id = str(UUID(name.rsplit('/', 1)[-1]))
-    status = data.get('status') or {}
-    steps = status.get('currentSteps', [])
-    stage = next((_STAGES[step['step']] for step in steps if step.get('step') in _STAGES), None)
-    return {'execution_id': execution_id, 'state': state, 'stage': stage}
-
-
-@overload
-def _erg_full_pipeline_handler(method: Literal[HTTPMethod.POST]) -> tuple[dict[str, Any], int]: ...
-
-
-@overload
-def _erg_full_pipeline_handler(method: Literal[HTTPMethod.GET], execution_id: UUID) -> tuple[dict[str, Any], int]: ...
-
-
-def _erg_full_pipeline_handler(method: HTTPMethod, execution_id: UUID | None = None) -> tuple[dict[str, Any], int]:
+def _trigger_job(stage: str, job_name: str) -> tuple[dict[str, Any], int]:
     import google.auth
     from google.auth.exceptions import GoogleAuthError
     from google.auth.transport.requests import AuthorizedSession
@@ -65,53 +41,50 @@ def _erg_full_pipeline_handler(method: HTTPMethod, execution_id: UUID | None = N
     curr_user = str(session['user_id'])
     curr_org = str(session['organization_id'])
 
-    GCP_PROJECT_ID = env_config['GCP_PROJECT_ID']
-    GCP_REGION = env_config['GCP_REGION']
-    workflow = env_config['ERG_FULL_PIPELINE_WORKFLOW_NAME']
+    gcp_project_id = env_config['GCP_PROJECT_ID']
+    gcp_region = env_config['GCP_REGION']
 
-    structlog.contextvars.bind_contextvars(workflow=workflow, user=curr_user, org=curr_org)
+    structlog.contextvars.bind_contextvars(job=job_name, stage=stage, user=curr_user, org=curr_org)
 
-    url = (
-        f'https://workflowexecutions.googleapis.com/v1/projects/{GCP_PROJECT_ID}'
-        f'/locations/{GCP_REGION}/workflows/{workflow}/executions'
-    )
-    if execution_id is not None:
-        url += f'/{execution_id}'
+    base_url = f'https://run.googleapis.com/v2/projects/{gcp_project_id}/locations/{gcp_region}/jobs/{job_name}'
 
     try:
         credentials, _ = google.auth.default(scopes=['https://www.googleapis.com/auth/cloud-platform'])
         # Never retry a start request: a lost response can still have created an execution.
         with AuthorizedSession(credentials, max_refresh_attempts=0, refresh_timeout=5) as client:
-            body = None
-            if method == HTTPMethod.POST:
-                check = client.get(
-                    url,
-                    params={'filter': 'state="ACTIVE" OR state="QUEUED"', 'view': 'BASIC', 'pageSize': 1},
-                    timeout=5,
-                )
-                check.raise_for_status()
-                data = check.json()
-                if not isinstance(data, dict):
-                    raise ValueError(f'Expect response type to be dict, but got {type(data)}')
+            check = client.get(f'{base_url}/executions', params={'pageSize': 1}, timeout=5)
+            check.raise_for_status()
+            data = check.json()
+            if not isinstance(data, dict):
+                raise TypeError(f'Expect response type to be dict, but got {type(data)}')
 
-                executions = data.get('executions', [])
-                if not isinstance(executions, list):
-                    raise TypeError(f'Expect [executions] to be type list, but got {type(executions)}')
+            executions = data.get('executions', [])
+            if not isinstance(executions, list):
+                raise TypeError(f'Expect [executions] to be type list, but got {type(executions)}')
 
-                if executions:
-                    running = _execution_summary(executions[0])
-                    if running['state'] in {'ACTIVE', 'QUEUED'}:
-                        return {'error': ErrorCode.PIPELINE_BUSY_ERR, **running}, 429
-                    raise ValueError(f'Expect execution state to be [ACTIVE] or [QUEUED], but got {running["state"]}')
+            if executions:
+                latest = executions[0]
+                if not isinstance(latest, dict):
+                    raise TypeError(f'Expect execution item to be dict, but got {type(latest)}')
+                if not latest.get('completionTime') or latest.get('runningCount', 0) > 0:
+                    execution_name = latest.get('name')
+                    if not isinstance(execution_name, str):
+                        raise TypeError(f'Expect [name] to be type str, but got {type(execution_name)}')
+                    return {
+                        'error': ErrorCode.PIPELINE_BUSY_ERR,
+                        'execution_id': execution_name.rsplit('/', 1)[-1],
+                    }, 429
 
-                body = {  # Only for auditing
-                    'labels': {'portal-user': curr_user, 'portal-organization': curr_org}
-                }
-            response = client.request(method, url, json=body, timeout=5)
+            response = client.post(f'{base_url}:run', json={}, timeout=5)
             response.raise_for_status()
-            summary = _execution_summary(response.json())
-        if execution_id is not None and summary['execution_id'] != str(execution_id):
-            raise ValueError('Unexpected workflow execution ID')
+            res = response.json()
+            if not isinstance(res, dict):
+                raise TypeError(f'Expect response type to be dict, but got {type(res)}')
+
+            execution_name = (res.get('metadata') or {}).get('name') or res.get('name')
+            if not isinstance(execution_name, str):
+                raise TypeError(f'Expect execution [name] to be type str, but got {type(execution_name)}')
+            execution_id = execution_name.rsplit('/', 1)[-1]
     except GoogleAuthError as exc:
         return {'error': ErrorCode.PIPELINE_AUTH_ERR, 'exc_info': exc}, 500
     except Timeout as exc:
@@ -128,33 +101,26 @@ def _erg_full_pipeline_handler(method: HTTPMethod, execution_id: UUID | None = N
     except RequestException as exc:
         return {'error': ErrorCode.PIPELINE_REQUEST_ERR, 'exc_info': exc}, 500
 
-    return summary, 202 if method == HTTPMethod.POST else 200
+    return {'execution_id': execution_id, 'stage': stage}, 202
 
 
-@bp.post('')
+@bp.post('/<stage>')
 @strict_mutation_limit
 @login_required
-def pipeline_start():
-    response, status_code = _erg_full_pipeline_handler(HTTPMethod.POST)
-    exc_info = response.pop('exc_info', None)
+def pipeline_start(stage: str):
+    if stage not in _STAGE_JOB_ENV_KEYS:
+        return jsonify({'error': 'Invalid pipeline stage'}), 400
+
+    job_name = env_config[_STAGE_JOB_ENV_KEYS[stage]]
+    response, status_code = _trigger_job(stage, job_name)
+    exc_info = cast(Exception, response.pop('exc_info', None))
 
     if status_code >= 500:
-        logger.error(LogEvent.PIPELINE_RUN.value, exc_info=exc_info, **response)
+        logger.error(f'[{LogEvent.PIPELINE_RUN.name}] {response["error"]} {exc_info}', exc_info=exc_info, **response)
         response = {'error': HTTPStatus(500).phrase}
     elif status_code >= 400:
-        logger.warning(LogEvent.PIPELINE_RUN.value, exc_info=exc_info, **response)
+        logger.warning(f'[{LogEvent.PIPELINE_RUN.name}] {response["error"]} {exc_info}', exc_info=exc_info, **response)
     else:
-        logger.info(LogEvent.PIPELINE_RUN.value, **response)
+        logger.info(f'[{LogEvent.PIPELINE_RUN.name}]', **response)
 
-    return jsonify(response), status_code
-
-
-@bp.get('/<uuid:execution_id>')
-@query_limit
-@login_required
-def pipeline_status_query(execution_id: UUID):
-    response, status_code = _erg_full_pipeline_handler(HTTPMethod.GET, execution_id)
-    response.pop('exc_info', None)
-    if status_code >= 500:
-        return jsonify({'error': ErrorCode.INTERNAL_SERVER_ERR}), 500
     return jsonify(response), status_code

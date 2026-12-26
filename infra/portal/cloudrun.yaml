@@ -58,11 +58,6 @@ spec:
                 secretKeyRef:
                   name: EXTRACTION_PORTAL_PLAID_PRODUCTION_SECRET
                   key: latest
-            - name: PLAID_ENV
-              valueFrom:
-                secretKeyRef:
-                  name: PLAID_ENV
-                  key: latest
             - name: EXTRACTION_PORTAL_DATABASE_URL
               valueFrom:
                 secretKeyRef:

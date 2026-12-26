@@ -24,6 +24,7 @@ jobs:
       id-token: 'write' # Required to request the JWT / OIDC token
 
     env:
+      APP_ENV: ${{ inputs.app_env }}
       GCP_PROJECT_ID: # assigned at runtime
       FIREBASE_DEPLOY_SA_NAME: # assigned at runtime
       FIREBASE_HOSTING_SITE: # assigned at runtime
@@ -79,13 +80,13 @@ jobs:
           restore-keys: |
             bun-${{ runner.os }}-
 
-      - name: Cache TypeScript incremental build
+      - name: Cache Bun check incremental build
         uses: actions/cache@v6
         with:
           path: portal/node_modules/.tmp
-          key: tsbuild-${{ runner.os }}-${{ hashFiles('portal/tsconfig*.json', 'portal/bun.lock') }}-${{ github.sha }}
+          key: bun-check-${{ runner.os }}-${{ hashFiles('portal/tsconfig*.json', 'portal/bun.lock') }}-${{ github.sha }}
           restore-keys: |
-            tsbuild-${{ runner.os }}-${{ hashFiles('portal/tsconfig*.json', 'portal/bun.lock') }}-
+            bun-check-${{ runner.os }}-${{ hashFiles('portal/tsconfig*.json', 'portal/bun.lock') }}-
 
       - name: Build FE
         working-directory: portal

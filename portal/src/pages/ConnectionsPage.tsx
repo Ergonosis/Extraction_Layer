@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
+
 import { userFacingApiError } from '../api/errors'
 import { fetchIntegrations, type Integration } from '../api/integrations'
 import { msgraphStatus } from '../api/msgraph'
 import { plaidStatus } from '../api/plaid'
 import { IntegrationCard } from '../components/IntegrationCard'
+import { UnificationAuditPanel } from '../components/UnificationAuditPanel'
 import { useToast } from '../context/ToastContext'
 import './ConnectionsPage.css'
 
@@ -18,9 +20,9 @@ export function ConnectionsPage() {
   const [error, setError] = useState<string | null>(null)
 
   const upsertIntegration = useCallback((next: Integration) => {
-    setIntegrations((prev) => {
+    setIntegrations(prev => {
       if (!prev) return [next]
-      const idx = prev.findIndex((row) => row.provider === next.provider)
+      const idx = prev.findIndex(row => row.provider === next.provider)
       if (idx === -1) return [...prev, next]
       const copy = [...prev]
       copy[idx] = next
@@ -37,8 +39,8 @@ export function ConnectionsPage() {
         setIntegrations(rows)
         setError(null)
 
-        const plaid = rows.find((row) => row.provider === 'plaid')
-        const msgraph = rows.find((row) => row.provider === 'msgraph')
+        const plaid = rows.find(row => row.provider === 'plaid')
+        const msgraph = rows.find(row => row.provider === 'msgraph')
         const checks: Promise<void>[] = []
 
         if (plaid && shouldHealthCheck(plaid.status)) {
@@ -69,10 +71,7 @@ export function ConnectionsPage() {
                 if (!cancelled) {
                   pushToast({
                     kind: 'error',
-                    message: userFacingApiError(
-                      err,
-                      'Could not check Microsoft Graph connection health.',
-                    ),
+                    message: userFacingApiError(err, 'Could not check Microsoft Graph connection health.'),
                   })
                 }
               }
@@ -100,40 +99,40 @@ export function ConnectionsPage() {
   }, [pushToast, upsertIntegration])
 
   return (
-    <div className="connections-page">
-      <header className="connections-header">
+    <div className='connections-page'>
+      <header className='connections-header'>
         <h1>Connections</h1>
         <p>Manage bank and Microsoft integrations for your organization.</p>
       </header>
 
-      {error && <p className="connections-error">{error}</p>}
+      {error && <p className='connections-error'>{error}</p>}
 
       {integrations === null && !error && (
-        <p className="connections-loading" role="status">
+        <p className='connections-loading' role='status'>
           Loading integrations…
         </p>
       )}
 
       {integrations !== null && healthChecking && (
-        <p className="connections-loading" role="status">
+        <p className='connections-loading' role='status'>
           Checking connection health…
         </p>
       )}
 
       {integrations && integrations.length > 0 && (
-        <div className="connections-grid">
-          {integrations.map((item) => (
+        <div className='connections-grid'>
+          {integrations.map(item => (
             <IntegrationCard
               key={item.provider}
               integration={item}
               onPlaidUpdated={item.provider === 'plaid' ? upsertIntegration : undefined}
-              onMsGraphUpdated={
-                item.provider === 'msgraph' ? upsertIntegration : undefined
-              }
+              onMsGraphUpdated={item.provider === 'msgraph' ? upsertIntegration : undefined}
             />
           ))}
         </div>
       )}
+
+      <UnificationAuditPanel />
     </div>
   )
 }
