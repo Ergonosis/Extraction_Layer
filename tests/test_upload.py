@@ -20,11 +20,13 @@ from src.env import env_config
 type UploadClient = tuple[FlaskClient, MagicMock]
 
 _CSRF = {'X-CSRF-Token': 'test-csrf'}
+_VALIDATION_SPEC = upload._CsvSpec(blob_path='bd/transactions.csv', required_headers={'id', 'name'})
+_BD_CONTENT = b'transaction_id,account_id,amount,date\n1,2,10,2026-01-01\n'
 
 
 @pytest.mark.parametrize(('content', 'row_count'), [(b'id,name\n1,Example\n\n2,Other\n', 2), (b'id,name\n1,\n', 1)])
 def test_validate_csv_returns_row_count(content: bytes, row_count: int) -> None:
-    assert upload._validate_csv(content, upload._CSV_TYPES['crm']) == row_count
+    assert upload._validate_csv(content, _VALIDATION_SPEC) == row_count
 
 
 @pytest.mark.parametrize(
@@ -41,7 +43,7 @@ def test_validate_csv_returns_row_count(content: bytes, row_count: int) -> None:
 )
 def test_validate_csv_rejects_invalid_content(content: bytes, error_code: upload.ErrorCode) -> None:
     with pytest.raises(upload.CsvValidationError) as exc_info:
-        upload._validate_csv(content, upload._CSV_TYPES['crm'])
+        upload._validate_csv(content, _VALIDATION_SPEC)
     assert exc_info.value.error_code is error_code
 
 
@@ -75,10 +77,7 @@ def _sign_in(client: FlaskClient) -> None:
 
 
 def _post(
-    client: FlaskClient,
-    content: bytes | None = b'id,name\n1,Example\n',
-    csv_type: str = 'crm',
-    headers: dict[str, str] = _CSRF,
+    client: FlaskClient, content: bytes | None = _BD_CONTENT, csv_type: str = 'bd-txn', headers: dict[str, str] = _CSRF
 ) -> TestResponse:
     # None omits the multipart field; b'' sends a file with no content.
     data = {} if content is None else {'file': (io.BytesIO(content), 'data.csv')}
@@ -121,8 +120,11 @@ def test_upload_blocks_without_commercial_access(upload_client: UploadClient, mo
 @pytest.mark.parametrize(
     ('csv_type', 'content', 'path'),
     [
-        ('crm', b'\xef\xbb\xbfid,name\r\n1,Example\r\n,\r\n', 'crm/latest.csv'),
-        ('bd-txn', b'transaction_id,account_id,amount,date\n1,2,10,2026-01-01\n', 'bd/transactions.csv'),
+        (
+            'bd-txn',
+            b'\xef\xbb\xbftransaction_id,account_id,amount,date\r\n1,2,10,2026-01-01\r\n,,,\r\n',
+            'bd/transactions.csv',
+        ),
         (
             'bd-accts',
             b'account_id,account_name,account_type,relationship_id\n1,Example,Brokerage,2\n',
@@ -164,10 +166,11 @@ def test_upload_stores_csv_and_audit_metadata(
 @pytest.mark.parametrize(
     ('content', 'csv_type', 'error_code'),
     [
-        (None, 'crm', upload.ErrorCode.MISSING_CSV_FILE_ERR),
-        (b'', 'crm', upload.ErrorCode.CSV_FILE_EMPTY_ERR),
+        (None, 'bd-txn', upload.ErrorCode.MISSING_CSV_FILE_ERR),
+        (b'', 'bd-txn', upload.ErrorCode.CSV_FILE_EMPTY_ERR),
         (b'id,name\n1,Example\n', 'invalid', upload.ErrorCode.UNSUPPORTED_CSV_TYPE),
-        (b'id\n1\n', 'crm', upload.ErrorCode.CSV_MISSING_COLUMN_ERR),
+        (b'id\n1\n', 'bd-txn', upload.ErrorCode.CSV_MISSING_COLUMN_ERR),
+        (b'id,name\n1,Example\n', 'crm', upload.ErrorCode.UNSUPPORTED_CSV_TYPE),
     ],
 )
 def test_upload_rejects_invalid_request(
@@ -211,4 +214,4 @@ def test_storage_failure_returns_500_without_audit(upload_client: UploadClient) 
     response = _post(client)
     assert response.status_code == 500
     assert response.json == {'error': HTTPStatus(500).phrase}
-    blob.assert_called_once_with('crm/latest.csv')
+    blob.assert_called_once_with('bd/transactions.csv')
