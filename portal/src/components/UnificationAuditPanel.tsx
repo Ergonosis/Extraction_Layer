@@ -2,43 +2,43 @@ import { isAxiosError } from 'axios'
 import { useState } from 'react'
 
 import { userFacingApiError } from '../api/errors'
-import { type PipelineStage, pipelineStart } from '../api/pipeline'
+import { type PipelineName, pipelineStart } from '../api/pipeline'
 import { useToast } from '../context/ToastContext'
 
 type UnificationAuditPanelProps = { disabled?: boolean }
 
-const STAGE_LABELS: Record<PipelineStage, string> = { unification: 'Unification', auditing: 'Audit' }
+const PIPELINE_LABELS: Record<PipelineName, string> = { unification: 'Unification', auditing: 'Audit' }
 
 export function UnificationAuditPanel({ disabled = false }: UnificationAuditPanelProps) {
   const { pushToast } = useToast()
-  const [starting, setStarting] = useState<Record<PipelineStage, boolean>>({ unification: false, auditing: false })
-  const [lastRun, setLastRun] = useState<Partial<Record<PipelineStage, string>>>({})
+  const [starting, setStarting] = useState<Record<PipelineName, boolean>>({ unification: false, auditing: false })
+  const [lastRun, setLastRun] = useState<Partial<Record<PipelineName, string>>>({})
 
-  async function handleStart(stage: PipelineStage) {
-    if (disabled || starting[stage]) return
-    setStarting(prev => ({ ...prev, [stage]: true }))
+  async function handleStart(pipelineName: PipelineName) {
+    if (disabled || starting[pipelineName]) return
+    setStarting(prev => ({ ...prev, [pipelineName]: true }))
     try {
-      const result = await pipelineStart(stage)
-      setLastRun(prev => ({ ...prev, [stage]: result.execution_id }))
-      pushToast({ kind: 'success', message: `${STAGE_LABELS[stage]} started.` })
+      const result = await pipelineStart(pipelineName)
+      setLastRun(prev => ({ ...prev, [pipelineName]: result.execution_id }))
+      pushToast({ kind: 'success', message: `${PIPELINE_LABELS[pipelineName]} started.` })
     } catch (err) {
       if (isAxiosError(err) && err.response?.status === 429) {
         pushToast({
           kind: 'error',
           message:
             err.response.data?.error === 'PIPELINE_BUSY_ERR' ?
-              `The previous ${STAGE_LABELS[stage].toLowerCase()} run has not finished yet.`
+              `The previous ${PIPELINE_LABELS[pipelineName].toLowerCase()} run has not finished yet.`
             : userFacingApiError(err, 'Too many requests. Try again later.'),
         })
         return
       }
-      const message = userFacingApiError(err, `Could not start ${STAGE_LABELS[stage].toLowerCase()}.`)
+      const message = userFacingApiError(err, `Could not start ${PIPELINE_LABELS[pipelineName].toLowerCase()}.`)
       pushToast({
         kind: 'error',
         message: `${message} If the request reached the server, the job may still have started.`,
       })
     } finally {
-      setStarting(prev => ({ ...prev, [stage]: false }))
+      setStarting(prev => ({ ...prev, [pipelineName]: false }))
     }
   }
 
@@ -61,16 +61,18 @@ export function UnificationAuditPanel({ disabled = false }: UnificationAuditPane
         </p>
       )}
       <div className='mt-4 flex flex-wrap gap-3'>
-        {(['unification', 'auditing'] as const).map(stage => (
+        {(['unification', 'auditing'] as const).map(pipelineName => (
           <button
-            key={stage}
+            key={pipelineName}
             className='cursor-pointer rounded-md bg-blue-600 px-5 py-2.5 font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-wait disabled:opacity-60'
             type='button'
             aria-describedby='pipeline-hint'
-            disabled={disabled || starting[stage]}
-            onClick={() => handleStart(stage)}
+            disabled={disabled || starting[pipelineName]}
+            onClick={() => handleStart(pipelineName)}
           >
-            {starting[stage] ? `Starting ${STAGE_LABELS[stage]}…` : `Run ${STAGE_LABELS[stage]}`}
+            {starting[pipelineName] ?
+              `Starting ${PIPELINE_LABELS[pipelineName]}…`
+            : `Run ${PIPELINE_LABELS[pipelineName]}`}
           </button>
         ))}
       </div>

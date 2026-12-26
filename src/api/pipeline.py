@@ -26,13 +26,13 @@ class ErrorCode(StrEnum):
 
 
 bp = Blueprint('pipeline', __name__)
-_STAGE_JOB_ENV_KEYS: dict[str, Literal['ERG_UNIFICATION_JOB_NAME', 'ERG_AUDITING_JOB_NAME']] = {
+_PIPELINE_JOB_ENV_KEYS: dict[str, Literal['ERG_UNIFICATION_JOB_NAME', 'ERG_AUDITING_JOB_NAME']] = {
     'unification': 'ERG_UNIFICATION_JOB_NAME',
     'auditing': 'ERG_AUDITING_JOB_NAME',
 }
 
 
-def _trigger_job(stage: str, job_name: str) -> tuple[dict[str, Any], int]:
+def _trigger_job(pipeline_name: str, job_name: str) -> tuple[dict[str, Any], int]:
     import google.auth
     from google.auth.exceptions import GoogleAuthError
     from google.auth.transport.requests import AuthorizedSession
@@ -44,7 +44,7 @@ def _trigger_job(stage: str, job_name: str) -> tuple[dict[str, Any], int]:
     gcp_project_id = env_config['GCP_PROJECT_ID']
     gcp_region = env_config['GCP_REGION']
 
-    structlog.contextvars.bind_contextvars(job=job_name, stage=stage, user=curr_user, org=curr_org)
+    structlog.contextvars.bind_contextvars(job=job_name, pipeline_name=pipeline_name, user=curr_user, org=curr_org)
 
     base_url = f'https://run.googleapis.com/v2/projects/{gcp_project_id}/locations/{gcp_region}/jobs/{job_name}'
 
@@ -101,18 +101,18 @@ def _trigger_job(stage: str, job_name: str) -> tuple[dict[str, Any], int]:
     except RequestException as exc:
         return {'error': ErrorCode.PIPELINE_REQUEST_ERR, 'exc_info': exc}, 500
 
-    return {'execution_id': execution_id, 'stage': stage}, 202
+    return {'execution_id': execution_id, 'pipeline_name': pipeline_name}, 202
 
 
-@bp.post('/<stage>')
+@bp.post('/<pipeline_name>')
 @strict_mutation_limit
 @login_required
-def pipeline_start(stage: str):
-    if stage not in _STAGE_JOB_ENV_KEYS:
-        return jsonify({'error': 'Invalid pipeline stage'}), 400
+def pipeline_start(pipeline_name: str):
+    if pipeline_name not in _PIPELINE_JOB_ENV_KEYS:
+        return jsonify({'error': 'Invalid pipeline name'}), 400
 
-    job_name = env_config[_STAGE_JOB_ENV_KEYS[stage]]
-    response, status_code = _trigger_job(stage, job_name)
+    job_name = env_config[_PIPELINE_JOB_ENV_KEYS[pipeline_name]]
+    response, status_code = _trigger_job(pipeline_name, job_name)
     exc_info = cast(Exception, response.pop('exc_info', None))
 
     if status_code >= 500:
