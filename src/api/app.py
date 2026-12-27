@@ -158,7 +158,10 @@ def create_app(config_class=Config):
     app.register_blueprint(integrations_bp, url_prefix='/api/integrations')
     app.register_blueprint(plaid_bp, url_prefix='/api/plaid')
     app.register_blueprint(msgraph_bp, url_prefix='/api/msgraph')
+    from src.api.crm_bp.credentials import admin_bp as admin_crm_bp
+
     app.register_blueprint(crm_bp, url_prefix='/api/crm')
+    app.register_blueprint(admin_crm_bp, url_prefix='/api/admin/crm')
     app.register_blueprint(upload_bp, url_prefix='/api/upload')
     app.register_blueprint(pipeline_bp, url_prefix='/api/pipeline_run')
     app.register_blueprint(billing_bp, url_prefix='/api/billing')

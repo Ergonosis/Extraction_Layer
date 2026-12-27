@@ -1,32 +1,39 @@
-from collections.abc import Mapping
-from typing import Any
-
 from sqlalchemy.orm import Session
 
-from src.api.models import CrmSettings
+from src.api.crm.models import CrmError
+from src.api.crypto import decrypt_token
+from src.api.models import CrmCredential, CrmSettings
 
-WEALTHBOX_TOKEN = 'EXTRACTION_PORTAL_WEALTHBOX_ACCESS_TOKEN'
-WEALTHBOX_ORG = 'EXTRACTION_PORTAL_WEALTHBOX_ORGANIZATION_ID'
 
-
-class ServerCrmCredentialProvider:
-    def __init__(self, db_session: Session, config: Mapping[str, Any]):
+class DatabaseCrmCredentialProvider:
+    def __init__(self, db_session: Session):
         self._db = db_session
-        self._config = config
+
+    def _credential(self, organization_id: int, provider: str) -> CrmCredential | None:
+        return (
+            self._db.query(CrmCredential)
+            .join(CrmSettings, CrmSettings.id == CrmCredential.crm_settings_id)
+            .filter(
+                CrmSettings.organization_id == organization_id,
+                CrmSettings.provider == provider,
+                CrmSettings.auth_type == 'personal_token',
+            )
+            .populate_existing()
+            .one_or_none()
+        )
+
+    def has_credentials(self, organization_id: int, provider: str) -> bool:
+        return self._credential(organization_id, provider) is not None
 
     def get_credentials(self, organization_id: int, provider: str) -> str | None:
-        settings = (
-            self._db.query(CrmSettings).filter_by(organization_id=organization_id, provider=provider).one_or_none()
-        )
-        if settings is None or settings.auth_type != 'personal_token':
+        credential = self._credential(organization_id, provider)
+        if credential is None:
             return None
-        bound_org = str(self._config.get(WEALTHBOX_ORG) or '').strip()
-        if (
-            provider == 'wealthbox'
-            and settings.credential_ref == WEALTHBOX_TOKEN
-            and bound_org
-            and bound_org == str(organization_id)
-        ):
-            token = str(self._config.get(WEALTHBOX_TOKEN) or '').strip()
-            return token or None
-        return None
+        try:
+            return decrypt_token(bytes(credential.access_token_enc))
+        except Exception:
+            raise CrmError(
+                'CRM_CREDENTIALS_UNREADABLE',
+                'The saved CRM token could not be read. Ask an administrator to save the token again.',
+                503,
+            ) from None

@@ -128,6 +128,7 @@ def me():
             'created_at': user.created_at.isoformat() if user.created_at else None,
             'organization': {'id': org.id, 'name': org.name, 'ms_tenant_id': org.ms_tenant_id},
             'is_platform_admin': user_is_platform_admin(user),
+            'is_org_admin': bool(user.is_org_admin),
         }
     )
 
@@ -178,6 +179,8 @@ def dev_login():
     ensure_csrf_token()
     audit('auth.login.success', user_id=user.id, organization_id=org.id, method='dev_login')
 
+    from src.billing.admins import user_is_platform_admin
+
     return jsonify(
         {
             'status': 'ok',
@@ -187,6 +190,8 @@ def dev_login():
                 'email': user.email,
                 'display_name': user.display_name,
                 'organization': {'id': org.id, 'name': org.name, 'ms_tenant_id': org.ms_tenant_id},
+                'is_platform_admin': user_is_platform_admin(user),
+                'is_org_admin': bool(user.is_org_admin),
             },
         }
     )

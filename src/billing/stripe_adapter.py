@@ -43,7 +43,7 @@ def humanize_stripe_error(exc: BaseException) -> str:
     if 'no such customer' in lower:
         return 'This organization has no valid Stripe customer. Start card setup again.'
     if 'no such price' in lower or 'price parameter should be the id' in lower:
-        return 'A plan price is invalid. Re-save USD amounts in Admin Billing, then try again.'
+        return 'A plan price is invalid. Re-save USD amounts in Ergonosis Admin, then try again.'
     if 'invalid email' in lower:
         return 'Stripe rejected the customer email address. Use a real work email and try again.'
     if len(raw) > 200:
@@ -385,8 +385,8 @@ class LiveStripeAdapter:
         params: dict[str, Any] = {
             'customer': customer_id,
             'mode': mode,
-            'success_url': f'{base}/billing?checkout=success',
-            'cancel_url': f'{base}/billing?checkout=cancel',
+            'success_url': f'{base}/organization-admin?tab=billing&checkout=success',
+            'cancel_url': f'{base}/organization-admin?tab=billing&checkout=cancel',
             'client_reference_id': str(organization_id),
             'metadata': {'organization_id': str(organization_id)},
             'allowed_payment_method_types': ['card'],
@@ -428,7 +428,9 @@ class LiveStripeAdapter:
     def create_portal_session(self, *, customer_id: str) -> PortalSessionResult:
         stripe = self._stripe()
         base = portal_base_url()
-        portal = stripe.billing_portal.Session.create(customer=customer_id, return_url=f'{base}/billing')
+        portal = stripe.billing_portal.Session.create(
+            customer=customer_id, return_url=f'{base}/organization-admin?tab=billing'
+        )
         url = portal.get('url') if isinstance(portal, dict) else portal.url
         return PortalSessionResult(url=str(url), mock=False)
 

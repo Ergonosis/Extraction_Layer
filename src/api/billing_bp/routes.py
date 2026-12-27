@@ -6,8 +6,8 @@ import os
 
 from flask import jsonify, request, session
 
-from src.api.auth.decorators import login_required
 from src.api.billing_bp import bp
+from src.api.permissions import organization_admin_required
 from src.api.rate_limit import auth_me_limit
 from src.billing import services
 from src.billing.dunning import run_dunning_pass
@@ -20,7 +20,7 @@ from src.logger import logger
 
 @bp.get('/summary')
 @auth_me_limit
-@login_required
+@organization_admin_required
 def get_summary():
     data = services.customer_summary(session['organization_id'])
     return jsonify(data)
@@ -28,21 +28,21 @@ def get_summary():
 
 @bp.get('/usage')
 @auth_me_limit
-@login_required
+@organization_admin_required
 def get_usage():
     return jsonify({'organization_id': session['organization_id'], **services.usage_totals(session['organization_id'])})
 
 
 @bp.get('/invoices')
 @auth_me_limit
-@login_required
+@organization_admin_required
 def get_invoices():
     return jsonify(services.list_invoices(session['organization_id']))
 
 
 @bp.post('/setup-session')
 @auth_me_limit
-@login_required
+@organization_admin_required
 def post_setup_session():
     from src.billing.stripe_adapter import humanize_stripe_error
 
@@ -58,7 +58,7 @@ def post_setup_session():
 
 @bp.post('/portal-session')
 @auth_me_limit
-@login_required
+@organization_admin_required
 def post_portal_session():
     from src.billing.stripe_adapter import humanize_stripe_error
 

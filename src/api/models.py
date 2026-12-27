@@ -62,6 +62,7 @@ class User(db.Model):
     email = db.Column(db.String(320), nullable=False)
     display_name = db.Column(db.String(255), nullable=False)
     ms_oid = db.Column(db.String(36), nullable=False)
+    is_org_admin = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_utcnow)
     last_login = db.Column(db.DateTime(timezone=True), nullable=True)
 
@@ -168,6 +169,15 @@ class CrmSettings(db.Model):
     updated_at = db.Column(
         db.DateTime(timezone=True), nullable=False, default=_utcnow, onupdate=_utcnow, server_default=db.func.now()
     )
+
+
+class CrmCredential(db.Model):
+    __tablename__ = 'crm_credentials'
+
+    crm_settings_id = db.Column(db.Integer, db.ForeignKey('crm_settings.id', ondelete='CASCADE'), primary_key=True)
+    access_token_enc = db.Column(db.LargeBinary, nullable=False)
+    updated_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_utcnow, server_default=db.func.now())
+    updated_by_user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
 
 
 class CrmPullRun(db.Model):

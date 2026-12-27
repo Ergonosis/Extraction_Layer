@@ -8,18 +8,21 @@ from typing import ClassVar
 from unittest.mock import MagicMock
 
 import pytest
+from cryptography.fernet import Fernet
 from flask.sessions import SecureCookieSessionInterface
 from sqlalchemy.exc import IntegrityError
 
 from src.api.app import create_app
 from src.api.config import Config
-from src.api.crm.credentials import WEALTHBOX_TOKEN, ServerCrmCredentialProvider
+from src.api.crm.credentials import DatabaseCrmCredentialProvider
 from src.api.crm.factory import CrmClientFactory
 from src.api.crm.models import CanonicalCrmContact, CrmAccount, CrmError
 from src.api.crm.pull_service import CrmPullService
 from src.api.crm.wealthbox_client import WealthboxCrmClient
+from src.api.crypto import encrypt_token
 from src.api.extensions import db
-from src.api.models import CrmContactExtract, CrmPullRun, CrmSettings, Organization, User
+from src.api.models import CrmContactExtract, CrmCredential, CrmPullRun, CrmSettings, Organization, User
+from src.billing.models import PlatformAdmin
 from src.env import env_config
 
 CSRF = {'X-CSRF-Token': 'test-csrf'}
@@ -69,25 +72,39 @@ def crm(monkeypatch):
         RATELIMIT_ENABLED = False
         SQLALCHEMY_DATABASE_URI = 'sqlite://'
         SQLALCHEMY_ENGINE_OPTIONS: ClassVar[dict] = {}
-        EXTRACTION_PORTAL_WEALTHBOX_ACCESS_TOKEN = 'test-wealthbox-token'
-        EXTRACTION_PORTAL_WEALTHBOX_ORGANIZATION_ID = '1'
+        EXTRACTION_PORTAL_FERNET_KEY = Fernet.generate_key().decode()
+        EXTRACTION_PORTAL_FERNET_PREVIOUS_KEYS: ClassVar[list] = []
 
     app = create_app(CrmConfig)
     app.session_interface = SecureCookieSessionInterface()
     monkeypatch.setattr('src.billing.hooks.require_commercial_access', lambda *a, **k: None)
+    monkeypatch.setenv('PLATFORM_ADMIN_EMAILS', '')
+    monkeypatch.setenv('PLATFORM_ADMIN_MS_OIDS', '')
 
     fake = FakeClient()
     other = FakeClient('other')
     factory = CrmClientFactory()
-    factory.register('wealthbox', 'Wealthbox', lambda token: fake)
+    tokens: list[str] = []
+
+    def build(token):
+        tokens.append(token)
+        return fake
+
+    factory.register('wealthbox', 'Wealthbox', build)
     factory.register('other', 'Other CRM', lambda token: other)
 
     class Credentials:
+        def has_credentials(self, organization_id, provider):
+            if provider == 'other':
+                return True
+            return DatabaseCrmCredentialProvider(db.session).has_credentials(organization_id, provider)
+
         def get_credentials(self, organization_id, provider):
             if provider == 'other':
                 return 'other-token'
-            return ServerCrmCredentialProvider(db.session, app.config).get_credentials(organization_id, provider)
+            return DatabaseCrmCredentialProvider(db.session).get_credentials(organization_id, provider)
 
+    app.extensions['crm_factory'] = factory
     app.extensions['crm_service_builder'] = lambda: CrmPullService(factory, Credentials(), db.session)
 
     with app.app_context():
@@ -95,6 +112,8 @@ def crm(monkeypatch):
             Organization.__table__,
             User.__table__,
             CrmSettings.__table__,
+            CrmCredential.__table__,
+            PlatformAdmin.__table__,
             CrmPullRun.__table__,
             CrmContactExtract.__table__,
         ]
@@ -118,9 +137,16 @@ def crm(monkeypatch):
                     provider='wealthbox',
                     status='connected',
                     auth_type='personal_token',
-                    credential_ref=WEALTHBOX_TOKEN,
+                    credential_ref=None,
                 )
             )
+        db.session.flush()
+        first = CrmSettings.query.filter_by(organization_id=1, provider='wealthbox').one()
+        db.session.add(
+            CrmCredential(
+                crm_settings_id=first.id, access_token_enc=encrypt_token('test-wealthbox-token'), updated_by_user_id=1
+            )
+        )
         db.session.commit()
 
         client = app.test_client()
@@ -130,7 +156,9 @@ def crm(monkeypatch):
                 session.update(user_id=org, organization_id=org, csrf_token='test-csrf')
 
         sign_in()
-        yield SimpleNamespace(app=app, client=client, fake=fake, other=other, sign_in=sign_in)
+        yield SimpleNamespace(
+            app=app, client=client, fake=fake, other=other, sign_in=sign_in, factory=factory, tokens=tokens
+        )
         db.session.remove()
         db.metadata.drop_all(bind=db.engine, tables=list(reversed(tables)))
         db.engine.dispose()
@@ -204,7 +232,7 @@ def test_status_and_history_are_scoped_and_hide_credentials(crm):
     assert entry['provider_label'] == 'Wealthbox'
     assert entry['credentials_configured'] is True
     text = status.get_data(as_text=True)
-    assert 'test-wealthbox-token' not in text and WEALTHBOX_TOKEN not in text
+    assert 'test-wealthbox-token' not in text and 'access_token' not in text
 
     assert _pull(crm).status_code == 200
     history = crm.client.get('/api/crm/pulls?provider=wealthbox&page=1&per_page=1').get_json()
@@ -233,14 +261,19 @@ def test_other_organization_cannot_use_shared_token(crm):
 
 
 def test_missing_token_and_disabled_crm(crm):
-    crm.app.config[WEALTHBOX_TOKEN] = None
+    CrmCredential.query.delete()
+    db.session.commit()
     assert crm.client.get('/api/crm/status').get_json()[0]['credentials_configured'] is False
     assert _pull(crm).status_code == 503
 
     settings = CrmSettings.query.filter_by(organization_id=1).one()
     settings.status = 'disabled'
+    db.session.add(
+        CrmCredential(
+            crm_settings_id=settings.id, access_token_enc=encrypt_token('test-wealthbox-token'), updated_by_user_id=1
+        )
+    )
     db.session.commit()
-    crm.app.config[WEALTHBOX_TOKEN] = 'test-wealthbox-token'
     assert _pull(crm).status_code == 400
     db.session.refresh(settings)
     assert settings.status == 'disabled'

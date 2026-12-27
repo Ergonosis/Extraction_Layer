@@ -10,7 +10,7 @@ import {
 } from '../api/billing'
 import { userFacingApiError } from '../api/errors'
 import { useToast } from '../context/ToastContext'
-import './BillingPage.css'
+import '../pages/BillingPage.css'
 
 const STATUS_LABELS: Record<string, string> = {
   setup_required: 'Setup required',
@@ -60,7 +60,7 @@ function usageLine(used: number, enabled: boolean, included: number): { value: s
   return { value: String(used), hint: null }
 }
 
-export function BillingPage() {
+export function OrganizationBilling() {
   const { pushToast } = useToast()
   const [summary, setSummary] = useState<BillingSummary | null>(null)
   const [invoices, setInvoices] = useState<BillingInvoice[]>([])
@@ -169,7 +169,6 @@ export function BillingPage() {
   return (
     <div className='billing-page'>
       <header className='billing-header'>
-        <h1>Billing</h1>
         <p>View your plan, usage, and invoices. Cards are handled by Stripe—never on this site.</p>
       </header>
 

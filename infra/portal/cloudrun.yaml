@@ -88,16 +88,6 @@ spec:
                 secretKeyRef:
                   name: EXTRACTION_PORTAL_BILLING_SMTP_PASSWORD
                   key: latest
-            - name: EXTRACTION_PORTAL_WEALTHBOX_ACCESS_TOKEN
-              valueFrom:
-                secretKeyRef:
-                  name: EXTRACTION_PORTAL_WEALTHBOX_ACCESS_TOKEN
-                  key: latest
-            - name: EXTRACTION_PORTAL_WEALTHBOX_ORGANIZATION_ID
-              valueFrom:
-                secretKeyRef:
-                  name: EXTRACTION_PORTAL_WEALTHBOX_ORGANIZATION_ID
-                  key: latest
           volumeMounts:
             - name: sql-socket
               mountPath: /cloudsql

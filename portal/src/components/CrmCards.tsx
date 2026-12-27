@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 
 import {
   type CrmPullResult,
@@ -9,6 +10,7 @@ import {
   pullCrmContacts,
 } from '../api/crm'
 import { userFacingApiError } from '../api/errors'
+import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import './IntegrationCard.css'
 import './CrmCards.css'
@@ -30,7 +32,15 @@ function contactLabel(count: number): string {
   return `${count} ${count === 1 ? 'contact' : 'contacts'}`
 }
 
-function CrmCard({ crm, onChanged }: { crm: CrmStatus; onChanged: () => Promise<void> }) {
+function CrmCard({
+  crm,
+  onChanged,
+  setupLink,
+}: {
+  crm: CrmStatus
+  onChanged: () => Promise<void>
+  setupLink: ReactNode
+}) {
   const { pushToast } = useToast()
   const [pulling, setPulling] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -118,6 +128,7 @@ function CrmCard({ crm, onChanged }: { crm: CrmStatus; onChanged: () => Promise<
           {pulling ? 'Pulling contacts…' : `Pull ${crm.provider_label} contacts`}
         </button>
       </div>
+      {setupLink}
       <section className='crm-history' aria-label={`${crm.provider_label} pull history`}>
         <h3>Recent pulls</h3>
         {historyError && <p className='crm-error'>{historyError}</p>}
@@ -146,6 +157,14 @@ function CrmCard({ crm, onChanged }: { crm: CrmStatus; onChanged: () => Promise<
 }
 
 export function CrmCards() {
+  const { user } = useAuth()
+  const canManage = Boolean(user?.is_org_admin || user?.is_platform_admin)
+  const setupLink =
+    canManage ?
+      <div className='integration-card-actions'>
+        <Link to='/organization-admin?tab=crm'>Manage CRM token</Link>
+      </div>
+    : null
   const [crms, setCrms] = useState<CrmStatus[] | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -188,8 +207,9 @@ export function CrmCards() {
           <div className='integration-card-body'>
             <p className='integration-muted'>CRM is not configured for your organization.</p>
           </div>
+          {setupLink}
         </article>
-      : crms.map(crm => <CrmCard key={crm.provider} crm={crm} onChanged={load} />)}
+      : crms.map(crm => <CrmCard key={crm.provider} crm={crm} onChanged={load} setupLink={setupLink} />)}
     </>
   )
 }

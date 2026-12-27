@@ -17,6 +17,9 @@ class CrmClientFactory:
             raise CrmError('CRM_UNKNOWN_PROVIDER', 'This CRM provider is not supported.', 400)
         return entry[1](credentials)
 
+    def providers(self) -> list[dict[str, str]]:
+        return [{'provider': provider, 'provider_label': entry[0]} for provider, entry in self._clients.items()]
+
     def label(self, provider: str) -> str:
         entry = self._clients.get(provider)
         return entry[0] if entry else provider

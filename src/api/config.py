@@ -63,10 +63,6 @@ class Config:
     # Where portal-triggered Plaid exports write JSON (issue #27)
     PLAID_RECORDS_DIR = os.environ['PLAID_RECORDS_DIR']
 
-    # CRM: the first customer's Wealthbox token is bound to one organization.
-    EXTRACTION_PORTAL_WEALTHBOX_ACCESS_TOKEN = os.getenv('EXTRACTION_PORTAL_WEALTHBOX_ACCESS_TOKEN')
-    EXTRACTION_PORTAL_WEALTHBOX_ORGANIZATION_ID = os.getenv('EXTRACTION_PORTAL_WEALTHBOX_ORGANIZATION_ID')
-
     # Fernet key for token encryption (used by later issues)
     EXTRACTION_PORTAL_FERNET_KEY = os.getenv('EXTRACTION_PORTAL_FERNET_KEY')
     # Optional previous Fernet keys (comma-separated) for decrypt during rotation.

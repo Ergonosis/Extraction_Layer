@@ -49,6 +49,9 @@ class CrmPullService:
     def _lock_run(self, run_id: int) -> CrmPullRun:
         return self._db.query(CrmPullRun).filter(CrmPullRun.id == run_id).populate_existing().with_for_update().one()
 
+    def expire_interrupted(self, organization_id: int) -> None:
+        self._expire_interrupted(organization_id)
+
     def _expire_interrupted(self, organization_id: int) -> None:
         cutoff = _now() - INTERRUPTED_AFTER
         stale = (
@@ -242,6 +245,12 @@ class CrmPullService:
                 settings.status = 'reauth_required' if error.code == 'CRM_CREDENTIALS_REJECTED' else 'error'
         self._db.commit()
 
+    def _has_credentials(self, organization_id: int, provider: str) -> bool:
+        check = getattr(self._credentials, 'has_credentials', None)
+        if check is not None:
+            return bool(check(organization_id, provider))
+        return bool(self._credentials.get_credentials(organization_id, provider))
+
     def status(self, organization_id: int) -> list[dict[str, Any]]:
         self._expire_interrupted(organization_id)
         settings = (
@@ -260,7 +269,7 @@ class CrmPullService:
             {
                 'provider': item.provider,
                 'provider_label': self._factory.label(item.provider),
-                'credentials_configured': bool(self._credentials.get_credentials(organization_id, item.provider)),
+                'credentials_configured': self._has_credentials(organization_id, item.provider),
                 'status': item.status,
                 'external_account_name': item.external_account_name,
                 'contact_count': counts.get(item.provider, 0),
