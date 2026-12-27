@@ -179,3 +179,12 @@
     padding: 14px;
   }
 }
+
+.admin-panel button {
+  border-radius: 8px;
+  padding: 8px 14px;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
