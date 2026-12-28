@@ -33,6 +33,8 @@ spec:
           env:
             - name: APP_ENV
               value: __APP_ENV_PLACEHOLDER__
+            - name: INVITATION_EMAIL_ENABLED
+              value: '__INVITATION_EMAIL_ENABLED_PLACEHOLDER__'
             - name: EXTRACTION_PORTAL_FLASK_SECRET_KEY
               valueFrom:
                 secretKeyRef:

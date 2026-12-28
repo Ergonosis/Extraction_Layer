@@ -63,11 +63,49 @@ class User(db.Model):
     display_name = db.Column(db.String(255), nullable=False)
     ms_oid = db.Column(db.String(36), nullable=False)
     is_org_admin = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
+    is_active = db.Column(db.Boolean, nullable=False, default=True, server_default=db.true())
+    session_version = db.Column(db.Integer, nullable=False, default=0, server_default='0')
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_utcnow)
     last_login = db.Column(db.DateTime(timezone=True), nullable=True)
 
     organization = db.relationship('Organization', back_populates='users')
     integrations = db.relationship('Integration', back_populates='user')
+
+
+class OrganizationInvitation(db.Model):
+    __tablename__ = 'organization_invitations'
+    __table_args__ = (
+        db.CheckConstraint("role IN ('member', 'org_admin')", name='ck_organization_invitations_role'),
+        db.CheckConstraint(
+            "status IN ('pending', 'accepted', 'revoked', 'expired')", name='ck_organization_invitations_status'
+        ),
+        db.CheckConstraint(
+            "delivery_status IN ('pending', 'sent', 'captured', 'failed')",
+            name='ck_organization_invitations_delivery_status',
+        ),
+        db.Index(
+            'uq_organization_invitations_pending',
+            'organization_id',
+            'email',
+            unique=True,
+            postgresql_where=db.text("status = 'pending'"),
+            sqlite_where=db.text("status = 'pending'"),
+        ),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    organization_id = db.Column(db.Integer, db.ForeignKey('organizations.id'), nullable=False, index=True)
+    email = db.Column(db.String(320), nullable=False)
+    role = db.Column(db.String(16), nullable=False, default='member')
+    token_hash = db.Column(db.String(64), nullable=False, unique=True)
+    invited_by_user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    status = db.Column(db.String(16), nullable=False, default='pending')
+    delivery_status = db.Column(db.String(16), nullable=False, default='pending')
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_utcnow, server_default=db.func.now())
+    expires_at = db.Column(db.DateTime(timezone=True), nullable=False)
+    accepted_at = db.Column(db.DateTime(timezone=True), nullable=True)
+
+    organization = db.relationship('Organization')
 
 
 class Integration(db.Model):

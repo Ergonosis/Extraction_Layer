@@ -162,6 +162,11 @@ def create_app(config_class=Config):
 
     app.register_blueprint(crm_bp, url_prefix='/api/crm')
     app.register_blueprint(admin_crm_bp, url_prefix='/api/admin/crm')
+    from src.api.organizations.routes import admin_bp as admin_organizations_bp
+    from src.api.organizations.routes import bp as organization_members_bp
+
+    app.register_blueprint(organization_members_bp, url_prefix='/api/organization')
+    app.register_blueprint(admin_organizations_bp, url_prefix='/api/admin/organizations')
     app.register_blueprint(upload_bp, url_prefix='/api/upload')
     app.register_blueprint(pipeline_bp, url_prefix='/api/pipeline_run')
     app.register_blueprint(billing_bp, url_prefix='/api/billing')

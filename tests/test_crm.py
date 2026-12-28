@@ -15,8 +15,8 @@ from sqlalchemy.exc import IntegrityError
 from src.api.app import create_app
 from src.api.config import Config
 from src.api.crm.credentials import DatabaseCrmCredentialProvider
-from src.api.crm.factory import CrmClientFactory
-from src.api.crm.models import CanonicalCrmContact, CrmAccount, CrmError
+from src.api.crm.factory import CrmClientFactory, CrmProviderFactory
+from src.api.crm.models import CanonicalCrmContact, CrmAccount, CrmError, CrmVerification
 from src.api.crm.pull_service import CrmPullService
 from src.api.crm.wealthbox_client import WealthboxCrmClient
 from src.api.crypto import encrypt_token
@@ -38,6 +38,7 @@ class FakeClient:
         self.account = CrmAccount('10', 'Example Wealth')
         self.contacts = [self.contact('1')]
         self.error: Exception | None = None
+        self.contacts_error: Exception | None = None
         self.calls = 0
 
     def contact(self, contact_id: str) -> CanonicalCrmContact:
@@ -58,6 +59,30 @@ class FakeClient:
 
     def fetch_contacts(self) -> list[CanonicalCrmContact]:
         return self.contacts
+
+
+class FakeVerifier:
+    def __init__(self, client: FakeClient):
+        self.client = client
+
+    def verify(self) -> CrmVerification:
+        account = self.client.fetch_account()
+        if self.client.contacts_error:
+            raise self.client.contacts_error
+        return CrmVerification(account=account)
+
+
+class FakeProvider(CrmProviderFactory):
+    def __init__(self, provider, label, build):
+        self.provider = provider
+        self.label = label
+        self.build = build
+
+    def create_client(self, credentials):
+        return self.build(credentials)
+
+    def create_verifier(self, credentials):
+        return FakeVerifier(self.build(credentials))
 
 
 @pytest.fixture
@@ -90,8 +115,8 @@ def crm(monkeypatch):
         tokens.append(token)
         return fake
 
-    factory.register('wealthbox', 'Wealthbox', build)
-    factory.register('other', 'Other CRM', lambda token: other)
+    factory.register(FakeProvider('wealthbox', 'Wealthbox', build))
+    factory.register(FakeProvider('other', 'Other CRM', lambda token: other))
 
     class Credentials:
         def has_credentials(self, organization_id, provider):

@@ -162,7 +162,7 @@ export function CrmCards() {
   const setupLink =
     canManage ?
       <div className='integration-card-actions'>
-        <Link to='/organization-admin?tab=crm'>Manage CRM token</Link>
+        <Link to='/organization-admin?tab=integrations&integration=crm'>Manage CRM token</Link>
       </div>
     : null
   const [crms, setCrms] = useState<CrmStatus[] | null>(null)

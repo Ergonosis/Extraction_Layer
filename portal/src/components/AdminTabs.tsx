@@ -3,12 +3,13 @@ import { useSearchParams } from 'react-router-dom'
 
 import './AdminTabs.css'
 
-export type AdminTab = { id: string; label: string; content: () => ReactNode }
+export type AdminTab = { id: string; label: string; aliases?: string[]; content: () => ReactNode }
 
 export function AdminTabs({ tabs, label }: { tabs: AdminTab[]; label: string }) {
   const [params, setParams] = useSearchParams()
   const prefix = useId()
-  const active = tabs.find(tab => tab.id === params.get('tab')) ?? tabs[0]
+  const requested = params.get('tab') ?? ''
+  const active = tabs.find(tab => tab.id === requested || tab.aliases?.includes(requested)) ?? tabs[0]
 
   function select(id: string) {
     const next = new URLSearchParams(params)

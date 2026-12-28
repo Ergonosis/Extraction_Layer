@@ -3,18 +3,9 @@
 from __future__ import annotations
 
 import logging
-import smtplib
-from email.message import EmailMessage
 
-from src.billing.settings import (
-    billing_email_enabled,
-    billing_email_from,
-    billing_smtp_host,
-    billing_smtp_password,
-    billing_smtp_port,
-    billing_smtp_use_tls,
-    billing_smtp_user,
-)
+from src.billing.settings import billing_email_enabled
+from src.email_transport import send_smtp_email, smtp_configured
 
 logger = logging.getLogger(__name__)
 
@@ -45,27 +36,12 @@ def send_billing_email(*, to: str | list[str], subject: str, body: str) -> bool:
         logger.info('billing.notify MOCK to=%s subject=%s\n%s', record['to'], subject, body)
         return True
 
-    host = billing_smtp_host()
-    from_addr = billing_email_from()
-    if not host or not from_addr:
+    if not smtp_configured():
         logger.error('billing.notify: SMTP host/from required when BILLING_EMAIL_ENABLED=true')
         return False
 
-    msg = EmailMessage()
-    msg['Subject'] = subject
-    msg['From'] = from_addr
-    msg['To'] = ', '.join(recipients)
-    msg.set_content(body)
-
     try:
-        with smtplib.SMTP(host, billing_smtp_port(), timeout=30) as smtp:
-            if billing_smtp_use_tls():
-                smtp.starttls()
-            user = billing_smtp_user()
-            password = billing_smtp_password()
-            if user:
-                smtp.login(user, password)
-            smtp.send_message(msg)
+        send_smtp_email(recipients=recipients, subject=subject, body=body)
         logger.info('billing.notify sent to=%s subject=%s', record['to'], subject)
         return True
     except Exception:

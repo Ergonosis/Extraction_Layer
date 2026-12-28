@@ -80,13 +80,49 @@
   color: #334155;
 }
 
-.admin-panel input {
+.admin-panel input,
+.admin-panel select {
   width: 100%;
   box-sizing: border-box;
   border: 1px solid #cbd5e1;
   border-radius: 8px;
   padding: 10px 12px;
   font: inherit;
+}
+
+.admin-select-panel {
+  display: grid;
+  gap: 8px;
+}
+
+.admin-select-panel select {
+  max-width: 480px;
+  background: #fff;
+}
+
+.admin-panel h3 {
+  margin: 20px 0 4px;
+  font-size: 1rem;
+  color: #0f172a;
+}
+
+.admin-dev-link {
+  overflow-wrap: anywhere;
+  font-size: 0.85rem;
+}
+
+.admin-create-org {
+  margin-bottom: 20px;
+}
+
+.admin-create-org-toggle {
+  margin-bottom: 12px;
+  border-radius: 8px;
+  padding: 8px 14px;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 .admin-panel-actions {

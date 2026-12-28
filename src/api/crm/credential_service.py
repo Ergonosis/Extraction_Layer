@@ -66,7 +66,7 @@ class CrmCredentialService:
         if len(token) > MAX_TOKEN_LENGTH or any(ord(char) < 33 or ord(char) > 126 for char in token):
             raise CrmError('CRM_INVALID_TOKEN', 'Enter a valid CRM access token.', 400)
 
-        client = self._factory.create(provider, token)
+        verifier = self._factory.create_verifier(provider, token)
         try:
             self._pulls.expire_interrupted(organization_id)
             existing = (
@@ -88,7 +88,7 @@ class CrmCredentialService:
                     )
             self._db.commit()
 
-            account = client.fetch_account()
+            account = verifier.verify().account
             settings = self._lock(organization_id, provider)
             self._check_account(settings, account.account_id)
             try:

@@ -64,7 +64,9 @@ def upload_client(monkeypatch: pytest.MonkeyPatch) -> UploadClient:
     app = create_app(UploadConfig)
     # Keep the real route and security checks without using production session storage or GCS.
     app.session_interface = SecureCookieSessionInterface()
-    monkeypatch.setattr(db.session, 'get', MagicMock(return_value=SimpleNamespace(organization_id=2)))
+    monkeypatch.setattr(
+        db.session, 'get', MagicMock(return_value=SimpleNamespace(organization_id=2, is_active=True, session_version=0))
+    )
     monkeypatch.setattr('src.billing.hooks.require_commercial_access', lambda *a, **k: None)
     storage = MagicMock()
     monkeypatch.setattr(gcs_storage, 'Client', storage)

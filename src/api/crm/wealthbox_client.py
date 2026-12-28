@@ -197,6 +197,11 @@ class WealthboxCrmClient:
                     break
         return CrmAccount(account_id=account_id, account_name=name)
 
+    def check_contacts_access(self) -> None:
+        data = self._get('/contacts', {'page': 1, 'per_page': 1})
+        if not isinstance(data.get('contacts'), list):
+            raise CrmError('CRM_INVALID_RESPONSE', 'Wealthbox returned an invalid contacts response.')
+
     def fetch_contacts(self) -> list[CanonicalCrmContact]:
         contacts: dict[str, CanonicalCrmContact] = {}
         page = 1

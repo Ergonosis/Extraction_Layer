@@ -4,7 +4,7 @@ from src.api.crm.credential_service import CrmCredentialService
 from src.api.crm.credentials import DatabaseCrmCredentialProvider
 from src.api.crm.factory import CrmClientFactory
 from src.api.crm.pull_service import CrmPullService
-from src.api.crm.wealthbox_client import WealthboxCrmClient
+from src.api.crm.wealthbox_provider import WealthboxProviderFactory
 from src.api.extensions import db
 
 
@@ -13,7 +13,7 @@ def build_crm_factory() -> CrmClientFactory:
     if factory is not None:
         return factory
     factory = CrmClientFactory()
-    factory.register('wealthbox', 'Wealthbox', WealthboxCrmClient)
+    factory.register(WealthboxProviderFactory())
     return factory
 
 

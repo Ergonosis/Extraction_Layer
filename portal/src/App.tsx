@@ -8,6 +8,7 @@ import { AppLayout } from './layouts/AppLayout'
 import { ConnectionsPage } from './pages/ConnectionsPage'
 import { ErgonosisAdminPage } from './pages/ErgonosisAdminPage'
 import { FileUploadPage } from './pages/FileUploadPage'
+import { InvitePage } from './pages/InvitePage'
 import { LoginPage } from './pages/LoginPage'
 import { OrganizationAdminPage } from './pages/OrganizationAdminPage'
 import './App.css'
@@ -29,6 +30,7 @@ function App() {
             <BrowserRouter>
               <Routes>
                 <Route path='/login' element={<LoginPage />} />
+                <Route path='/invite' element={<InvitePage />} />
                 <Route
                   element={
                     <AuthGuard>

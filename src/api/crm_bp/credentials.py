@@ -123,7 +123,9 @@ def list_users(organization_id: int):
     missing = _missing(organization_id)
     if missing:
         return missing
-    users = User.query.filter_by(organization_id=organization_id).order_by(User.display_name, User.id).all()
+    users = (
+        User.query.filter_by(organization_id=organization_id, is_active=True).order_by(User.display_name, User.id).all()
+    )
     return jsonify({'users': [_user_data(user) for user in users]})
 
 
@@ -137,7 +139,7 @@ def set_org_admin(organization_id: int, user_id: int):
     body = request.get_json(silent=True)
     if not isinstance(body, dict) or not isinstance(body.get('is_org_admin'), bool):
         return jsonify({'error': 'Invalid request body.'}), 400
-    user = User.query.filter_by(id=user_id, organization_id=organization_id).one_or_none()
+    user = User.query.filter_by(id=user_id, organization_id=organization_id, is_active=True).one_or_none()
     if user is None:
         return jsonify({'error': 'User not found in this organization.'}), 404
     user.is_org_admin = body['is_org_admin']

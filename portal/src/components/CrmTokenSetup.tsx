@@ -154,7 +154,9 @@ function CrmTokenForm({
 }
 
 export function CrmTokenSetup({ organizationId }: { organizationId?: number }) {
+  const selectId = useId()
   const [setup, setSetup] = useState<CrmSetup | null>(null)
+  const [chosen, setChosen] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   async function load() {
@@ -189,6 +191,11 @@ export function CrmTokenSetup({ organizationId }: { organizationId?: number }) {
       : <p role='status'>Loading CRM setup…</p>
   }
 
+  const provider =
+    setup.providers.find(item => item.provider === chosen)
+    ?? setup.providers.find(item => setup.connections.some(crm => crm.provider === item.provider))
+    ?? setup.providers[0]
+
   return (
     <div className='admin-panel-stack'>
       {error && (
@@ -196,7 +203,17 @@ export function CrmTokenSetup({ organizationId }: { organizationId?: number }) {
           {error}
         </p>
       )}
-      {setup.providers.map(provider => (
+      <section className='admin-panel admin-select-panel' aria-label='CRM selection'>
+        <label htmlFor={selectId}>CRM</label>
+        <select id={selectId} value={provider?.provider ?? ''} onChange={event => setChosen(event.target.value)}>
+          {setup.providers.map(item => (
+            <option key={item.provider} value={item.provider}>
+              {item.provider_label}
+            </option>
+          ))}
+        </select>
+      </section>
+      {provider ?
         <CrmTokenForm
           key={`${organizationId ?? 'own'}-${provider.provider}`}
           provider={provider.provider}
@@ -205,7 +222,7 @@ export function CrmTokenSetup({ organizationId }: { organizationId?: number }) {
           organizationId={organizationId}
           onChanged={load}
         />
-      ))}
+      : <p className='admin-panel-muted'>No CRM providers are available.</p>}
     </div>
   )
 }

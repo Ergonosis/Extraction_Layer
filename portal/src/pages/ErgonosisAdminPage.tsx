@@ -6,8 +6,10 @@ import { fetchAdminOrganizations } from '../api/crm'
 import { userFacingApiError } from '../api/errors'
 import { AdminPaymentPlan } from '../components/AdminPaymentPlan'
 import { AdminTabs } from '../components/AdminTabs'
-import { CrmTokenSetup } from '../components/CrmTokenSetup'
+import { CreateOrganization } from '../components/CreateOrganization'
+import { IntegrationsSetup } from '../components/IntegrationsSetup'
 import { OrganizationAdmins } from '../components/OrganizationAdmins'
+import { OrganizationUsers } from '../components/OrganizationUsers'
 import { useAuth } from '../context/AuthContext'
 import './AdminBillingPage.css'
 import '../components/AdminTabs.css'
@@ -60,8 +62,20 @@ function ErgonosisAdminContent() {
     <div className='admin-page'>
       <header className='admin-page-header'>
         <h1>Ergonosis Admin</h1>
-        <p>Manage CRM integrations, payment plans, and administrators for each organization.</p>
+        <p>Manage organizations, integrations, payment plans, and users.</p>
       </header>
+      <CreateOrganization
+        onCreated={({ organization }) => {
+          setOrgs(prev =>
+            [...(prev ?? []), organization].sort(
+              (a, b) => a.name.localeCompare(b.name) || a.organization_id - b.organization_id,
+            ),
+          )
+          setSearch('')
+          setParams({ org: String(organization.organization_id), tab: 'users' })
+          void loadBilling()
+        }}
+      />
       {error && (
         <p className='admin-panel-error' role='alert'>
           {error}
@@ -118,9 +132,10 @@ function ErgonosisAdminContent() {
                 label='Ergonosis administration'
                 tabs={[
                   {
-                    id: 'crm',
-                    label: 'CRM integrations',
-                    content: () => <CrmTokenSetup organizationId={selected.organization_id} />,
+                    id: 'integrations',
+                    aliases: ['crm'],
+                    label: 'Integrations',
+                    content: () => <IntegrationsSetup organizationId={selected.organization_id} />,
                   },
                   {
                     id: 'billing',
@@ -131,6 +146,11 @@ function ErgonosisAdminContent() {
                         onChanged={() => void loadBilling()}
                       />
                     ),
+                  },
+                  {
+                    id: 'users',
+                    label: 'Users',
+                    content: () => <OrganizationUsers organizationId={selected.organization_id} />,
                   },
                   {
                     id: 'admins',

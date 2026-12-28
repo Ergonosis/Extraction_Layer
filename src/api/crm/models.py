@@ -27,6 +27,11 @@ class CrmAccount:
     account_name: str | None = None
 
 
+@dataclass
+class CrmVerification:
+    account: CrmAccount
+
+
 class CrmError(Exception):
     """An error whose message is safe to store and return to the user."""
 

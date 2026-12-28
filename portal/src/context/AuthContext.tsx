@@ -1,20 +1,6 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react'
-import {
-  devLogin,
-  fetchCurrentUser,
-  fetchDevLoginStatus,
-  logout as logoutRequest,
-  type AuthUser,
-} from '../api/auth'
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+
+import { type AuthUser, devLogin, fetchCurrentUser, fetchDevLoginStatus, logout as logoutRequest } from '../api/auth'
 
 type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated'
 
@@ -41,11 +27,17 @@ async function ensureDevSession(): Promise<AuthUser | null> {
   }
 }
 
+function skipsAutoDevLogin(): boolean {
+  const { pathname, search } = window.location
+  // Keep invitation acceptance and sign-in errors visible when local dev login is enabled.
+  return pathname === '/invite' || (pathname === '/login' && new URLSearchParams(search).has('error'))
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>('loading')
   const [user, setUser] = useState<AuthUser | null>(null)
   // After Sign out, do not immediately re-create a local session.
-  const suppressAutoDevLoginRef = useRef(false)
+  const suppressAutoDevLoginRef = useRef(skipsAutoDevLogin())
 
   const refresh = useCallback(async () => {
     try {
@@ -78,6 +70,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   useEffect(() => {
+    // refresh only sets state after the session request resolves.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void refresh()
   }, [refresh])
 
@@ -104,13 +98,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const value = useMemo(
-    () => ({
-      status,
-      user,
-      refresh,
-      logout,
-      loginAsDev,
-    }),
+    () => ({ status, user, refresh, logout, loginAsDev }),
     [status, user, refresh, logout, loginAsDev],
   )
 

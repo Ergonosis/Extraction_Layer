@@ -44,7 +44,9 @@ export function OrganizationAdmins({ organizationId }: { organizationId: number 
   return (
     <section className='admin-panel' aria-label='Organization admins'>
       <h2>Organization admins</h2>
-      <p className='admin-panel-muted'>Organization admins can manage CRM tokens and billing for their organization.</p>
+      <p className='admin-panel-muted'>
+        Organization admins can manage integrations, billing, and users for their organization.
+      </p>
       {error && (
         <p className='admin-panel-error' role='alert'>
           {error}

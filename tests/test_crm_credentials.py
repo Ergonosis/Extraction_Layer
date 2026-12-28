@@ -10,7 +10,7 @@ from src.api.crm.models import CrmAccount, CrmError
 from src.api.crypto import decrypt_token
 from src.api.extensions import db
 from src.api.models import CrmContactExtract, CrmCredential, CrmPullRun, CrmSettings, User
-from tests.test_crm import CSRF, FakeClient, _pull, crm  # noqa: F401
+from tests.test_crm import CSRF, FakeClient, FakeProvider, _pull, _response, _wealthbox, crm  # noqa: F401
 
 
 def _admin(org=1):
@@ -39,7 +39,7 @@ def test_organizations_save_and_pull_with_separate_encrypted_tokens(crm, caplog)
         used.append(token)
         return clients[token]
 
-    crm.factory.register('wealthbox', 'Wealthbox', build)
+    crm.factory.register(FakeProvider('wealthbox', 'Wealthbox', build))
     for org, token in ((2, 'org-two-secret'), (3, 'org-three-secret')):
         _admin(org)
         crm.sign_in(org)
@@ -269,3 +269,65 @@ def test_commercial_access_required_to_save_but_not_remove(crm, monkeypatch):  #
     assert _save(crm, 'new-token').status_code == 403
     assert _token(1) == 'test-wealthbox-token'
     assert crm.client.delete('/api/crm/wealthbox/credentials', headers=CSRF).status_code == 200
+
+
+def test_registered_provider_verifier_is_used(crm):  # noqa: F811
+    from src.api.crm.factory import CrmProviderFactory
+    from src.api.crm.models import CrmVerification
+
+    verified = []
+
+    class Verifier:
+        def __init__(self, token):
+            self.token = token
+
+        def verify(self):
+            verified.append(self.token)
+            return CrmVerification(CrmAccount('77', 'Custom CRM'))
+
+    class CustomProvider(CrmProviderFactory):
+        provider = 'custom'
+        label = 'Custom CRM'
+
+        def create_client(self, credentials):
+            raise AssertionError('Verification must not build a contact client')
+
+        def create_verifier(self, credentials):
+            return Verifier(credentials)
+
+    crm.factory.register(CustomProvider())
+    _admin()
+    providers = crm.client.get('/api/crm/setup').get_json()['providers']
+    assert {'provider': 'custom', 'provider_label': 'Custom CRM'} in providers
+    assert _save(crm, 'custom-token', url='/api/crm/custom/credentials').status_code == 200
+    assert verified == ['custom-token']
+    assert CrmSettings.query.filter_by(organization_id=1, provider='custom').one().external_account_id == '77'
+    assert CrmContactExtract.query.count() == 0
+
+
+def test_token_without_contacts_access_keeps_existing_token(crm):  # noqa: F811
+    _admin()
+    crm.fake.contacts_error = CrmError('CRM_CREDENTIALS_REJECTED', 'Wealthbox rejected the access token.')
+    assert _save(crm, 'no-contacts-access').status_code == 502
+    assert _token(1) == 'test-wealthbox-token'
+
+
+def test_wealthbox_verifier_checks_account_and_contacts_access():
+    from src.api.crm.wealthbox_provider import WealthboxProviderFactory, WealthboxTokenVerifier
+
+    account = {'current_user': {'account': 10}, 'accounts': [{'id': 10, 'name': 'Firm'}]}
+    client, http, _ = _wealthbox([_response(data=account), _response(data={'contacts': []})])
+    assert WealthboxTokenVerifier(client).verify().account == CrmAccount('10', 'Firm')
+    assert [call.args[0].rsplit('/', 1)[1] for call in http.get.call_args_list] == ['me', 'contacts']
+    assert http.get.call_args.kwargs['params'] == {'page': 1, 'per_page': 1}
+
+    client, _, _ = _wealthbox([_response(data=account), _response(403)])
+    with pytest.raises(CrmError) as exc:
+        WealthboxTokenVerifier(client).verify()
+    assert exc.value.code == 'CRM_CREDENTIALS_REJECTED'
+
+    client, _, _ = _wealthbox([_response(data=account), _response(data={})])
+    with pytest.raises(CrmError) as exc:
+        WealthboxTokenVerifier(client).verify()
+    assert exc.value.code == 'CRM_INVALID_RESPONSE'
+    assert isinstance(WealthboxProviderFactory().create_verifier('token'), WealthboxTokenVerifier)
