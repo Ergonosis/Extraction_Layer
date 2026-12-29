@@ -67,7 +67,7 @@ Microsoft SSO no longer creates organizations or users on its own. Existing orga
 2. The **Users** tab on **Ergonosis Admin** invites members or organization admins. The **Users** tab on **Organization Admin** invites regular members only.
 3. Invitees open the emailed link and sign in with a Microsoft account from that organization's tenant. Invitations expire after 7 days and can be used once.
 
-Invitation emails reuse the billing SMTP settings: `BILLING_SMTP_HOST`, `BILLING_SMTP_PORT`, `BILLING_SMTP_USER`, `BILLING_SMTP_USE_TLS`, `BILLING_EMAIL_FROM`, and the `EXTRACTION_PORTAL_BILLING_SMTP_PASSWORD` secret. Set the GitHub Actions variable `INVITATION_EMAIL_ENABLED` to `true` to enable delivery on Cloud Run. When delivery is disabled or fails in a deployed environment, the invitation is saved and admins see a failure message with a **Resend** action. In local development, invitations are captured and the link is shown to the inviting admin.
+Invitation emails reuse the billing SMTP settings: `BILLING_SMTP_HOST`, `BILLING_SMTP_PORT`, `BILLING_SMTP_USER`, `BILLING_SMTP_USE_TLS`, `BILLING_EMAIL_FROM`, and the `EXTRACTION_PORTAL_BILLING_SMTP_PASSWORD` secret. Put the non-secret SMTP values and `INVITATION_EMAIL_ENABLED` in `.env`, and override them in `.env.staging` or `.env.prod` when an environment needs different values. Set `INVITATION_EMAIL_ENABLED=true` and redeploy the backend to enable delivery on Cloud Run. Keep the SMTP password in Secret Manager. When delivery is disabled or fails in a deployed environment, the invitation is saved and admins see a failure message with a **Resend** action. In local development, invitations are captured and the link is shown to the inviting admin.
 
 ## CRM integration
 

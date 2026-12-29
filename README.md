@@ -47,7 +47,8 @@ Secret in `.env.secret` locally and Secret Manager on GCP; Publishable Key stays
 in ordinary environment configuration.
 `BILLING_EMAIL_ENABLED` controls SMTP email delivery. `INVITATION_EMAIL_ENABLED` separately controls
 organization invitation emails, which use the same SMTP settings.
-Set valid credentials in Secret Manager before enabling either feature.
+Set the non-secret SMTP values and `INVITATION_EMAIL_ENABLED` in `.env` (override in `.env.staging`
+or `.env.prod` when needed). Set valid credentials in Secret Manager before enabling either feature.
 
 For local commands below, set `export FLASK_ENV=development APP_ENV=dev` in your shell first.
 Pytest sets `FLASK_ENV=development` itself before importing the application.

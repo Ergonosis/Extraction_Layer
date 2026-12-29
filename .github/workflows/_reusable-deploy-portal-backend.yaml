@@ -108,7 +108,6 @@ jobs:
             __CLOUD_RUN_SERVICE_PLACEHOLDER__=${{ env.PORTAL_GCP_CLOUD_RUN_SERVICE }}
             __SERVICE_ACCOUNT_PLACEHOLDER__=${{ env.GCP_SERVICE_SA_NAME }}
             __APP_ENV_PLACEHOLDER__=${{ inputs.app_env }}
-            __INVITATION_EMAIL_ENABLED_PLACEHOLDER__=${{ vars.INVITATION_EMAIL_ENABLED || 'false' }}
             __CLOUD_SQL_INSTANCE_PLACEHOLDER__=${{ env.CLOUD_SQL_INSTANCE }}
             __DATABASE_URL_SECRET_PLACEHOLDER__=${{ env.DATABASE_URL_SECRET_NAME }}
         run: perl -0777 -i -pe 'BEGIN{%r=map{split/=/,$_,2}grep{/=/}split/\n/,$ENV{RULES}}for$k(keys%r){s/\Q$k\E/$r{$k}/g}' "$TARGET_FILE"
