@@ -110,6 +110,15 @@ def check_auth_flow() -> None:
             'access_token': 'MUST_NOT_BE_STORED',
         }
 
+    # Organizations and members must exist before SSO login.
+    with app.app_context():
+        for tid, email in ((tid_a, 'alice@acme.test'), (tid_b, 'alice@other.test')):
+            org = Organization(name=email.split('@', 1)[1], ms_tenant_id=tid)
+            db.session.add(org)
+            db.session.flush()
+            db.session.add(User(organization_id=org.id, email=email, display_name='Alice', ms_oid=oid_1))
+        db.session.commit()
+
     # First login — org A
     with patch(
         'src.api.auth.msal_client.exchange_auth_code', return_value=_claims(tid_a, oid_1, 'alice@acme.test', 'Alice')
@@ -196,11 +205,11 @@ def check_auth_flow() -> None:
     with app.app_context():
         org_b = Organization.query.filter_by(ms_tenant_id=tid_b).one_or_none()
         if org_b is None:
-            fail('org for tid_b was not created')
+            fail('org for tid_b is missing')
         users_for_oid = User.query.filter_by(ms_oid=oid_1).count()
         if users_for_oid != 2:
             fail(f'expected two user rows (one per org) for same oid, got {users_for_oid}')
-    ok('different Entra tenant creates a different organization')
+    ok('different Entra tenant maps to a different organization')
 
     # Logout clears session
     csrf = client.get('/api/auth/csrf-token').get_json()['csrf_token']
@@ -237,15 +246,9 @@ def check_auth_service() -> None:
     """Unit-style checks against complete_sso_login (no HTTP)."""
     step('Auth service layer (injected MSAL exchange)')
     from src.api.app import create_app
-    from src.api.auth.service import AuthError, complete_sso_login, org_name_from_claims
+    from src.api.auth.service import AuthError, complete_sso_login
     from src.api.extensions import db
     from src.api.models import Organization, User
-
-    if org_name_from_claims('a@contoso.com', 'tid') != 'contoso.com':
-        fail('org_name_from_claims should use email domain')
-    if org_name_from_claims('', 'tid-only') != 'tid-only':
-        fail('org_name_from_claims should fall back to tid')
-    ok('org_name_from_claims pure helper')
 
     tid = str(uuid.uuid4())
     oid = str(uuid.uuid4())
@@ -277,6 +280,20 @@ def check_auth_service() -> None:
                 fail(f'allowlist error unexpected: {exc.error} {exc.status_code}')
         ok('tenant allowlist raises AuthError 403')
 
+        try:
+            complete_sso_login('code0', exchange_auth_code=exchange_ok)
+            fail('expected AuthError for an unknown organization')
+        except AuthError as exc:
+            if exc.reason != 'organization_not_found':
+                fail(f'unknown organization error unexpected: {exc.reason}')
+        ok('unknown organization is denied')
+
+        seeded = Organization(name='service.test', ms_tenant_id=tid)
+        db.session.add(seeded)
+        db.session.flush()
+        db.session.add(User(organization_id=seeded.id, email='bob@service.test', display_name='Bob', ms_oid=oid))
+        db.session.commit()
+
         first = complete_sso_login('code1', exchange_auth_code=exchange_ok)
         second = complete_sso_login(
             'code2',
@@ -289,7 +306,7 @@ def check_auth_service() -> None:
         user = db.session.get(User, first.user_id)
         if user is None or user.display_name != 'Bob Two':
             fail('service should update display_name on re-login')
-        ok('complete_sso_login upserts and reuses identity')
+        ok('complete_sso_login reuses identity')
 
         org = Organization.query.filter_by(ms_tenant_id=tid).one_or_none()
         if org:

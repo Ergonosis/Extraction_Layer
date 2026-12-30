@@ -45,8 +45,10 @@ and Publishable Key are read from the matching `EXTRACTION_PORTAL_STRIPE_SANDBOX
 or `EXTRACTION_PORTAL_STRIPE_PRODUCTION_*` variables. Store Secret Key and Webhook
 Secret in `.env.secret` locally and Secret Manager on GCP; Publishable Key stays
 in ordinary environment configuration.
-`BILLING_EMAIL_ENABLED` controls SMTP email delivery.
-Set valid credentials in Secret Manager before enabling either feature.
+`BILLING_EMAIL_ENABLED` controls SMTP email delivery. `INVITATION_EMAIL_ENABLED` separately controls
+organization invitation emails, which use the same SMTP settings.
+Set the non-secret SMTP values and `INVITATION_EMAIL_ENABLED` in `.env` (override in `.env.staging`
+or `.env.prod` when needed). Set valid credentials in Secret Manager before enabling either feature.
 
 For local commands below, set `export FLASK_ENV=development APP_ENV=dev` in your shell first.
 Pytest sets `FLASK_ENV=development` itself before importing the application.
@@ -223,7 +225,7 @@ Each email is returned as a dictionary:
 
 ## Portal multi-organization tenancy
 
-The React portal + Flask `src/api/` package use **shared-schema** tenancy (one Postgres / Cloud SQL database; every row tagged with `organization_id`). Microsoft Entra `tid` maps to an `organizations` row; Plaid and Graph connections stay per-user inside that org. See **SECURITY.md → Multi-organization tenancy** for isolation rules, PostgreSQL shared-state notes, and GCP cost tiers. Verify with:
+The React portal + Flask `src/api/` package use **shared-schema** tenancy (one Postgres / Cloud SQL database; every row tagged with `organization_id`). Microsoft Entra `tid` maps to an `organizations` row created by an Ergonosis admin, and new users join by email invitation; Plaid and Graph connections stay per-user inside that org. See **SECURITY.md → Multi-organization tenancy** for isolation rules, PostgreSQL shared-state notes, and GCP cost tiers. Verify with:
 
 ```bash
 uv run python -m tests.integration.verify_portal_tenancy

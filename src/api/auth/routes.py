@@ -16,6 +16,7 @@ from src.api.extensions import db
 from src.api.middleware import ensure_csrf_token
 from src.api.models import User
 from src.api.rate_limit import auth_callback_limit, auth_login_limit, auth_me_limit, mutation_limit
+from src.api.request_origin import get_request_origin
 
 
 @bp.get('/ping')
@@ -59,6 +60,7 @@ def login():
     state = secrets.token_urlsafe(32)
     session.permanent = True
     session['oauth_state'] = state
+    session.pop('invitation_hash', None)
 
     redirect_after = request.args.get('redirect')
     if redirect_after:
@@ -70,6 +72,32 @@ def login():
         return jsonify({'error': 'SSO not configured', 'detail': str(exc)}), 503
 
     return redirect(url, code=302)
+
+
+@bp.post('/invitation')
+@auth_login_limit
+def accept_invitation():
+    """Start Microsoft SSO to accept an invitation; the invitation is consumed only after SSO."""
+    from src.api.organizations.service import find_valid_invitation, hash_invitation_token
+
+    body = request.get_json(silent=True)
+    token = body.get('token') if isinstance(body, dict) else None
+    if not isinstance(token, str) or not token or len(token) > 128:
+        return jsonify({'error': 'invitation_invalid', 'detail': 'This invitation is invalid or has expired.'}), 400
+    token_hash = hash_invitation_token(token)
+    if find_valid_invitation(token_hash) is None:
+        return jsonify({'error': 'invitation_invalid', 'detail': 'This invitation is invalid or has expired.'}), 400
+
+    state = secrets.token_urlsafe(32)
+    try:
+        url = msal_client.authorization_url(state=state)
+    except RuntimeError:
+        return jsonify({'error': 'SSO not configured', 'detail': 'Microsoft sign-in is not available.'}), 503
+    session.permanent = True
+    session['oauth_state'] = state
+    session['invitation_hash'] = token_hash
+    session.pop('post_login_redirect', None)
+    return jsonify({'authorization_url': url})
 
 
 @bp.get('/callback')
@@ -86,6 +114,7 @@ def callback():
     state = request.args.get('state')
     expected_state = session.pop('oauth_state', None)
     post_login_redirect = session.pop('post_login_redirect', None)
+    invitation_hash = session.pop('invitation_hash', None)
 
     if not code or not state or not expected_state:
         audit('auth.login.failure', reason='missing_code_or_state')
@@ -95,9 +124,14 @@ def callback():
         return (jsonify({'error': 'Authentication failed', 'detail': 'Invalid state'}), 400)
 
     try:
-        result = complete_sso_login(code, tenant_allowlist=current_app.config.get('MS_TENANT_ALLOWLIST') or [])
+        result = complete_sso_login(
+            code, tenant_allowlist=current_app.config.get('MS_TENANT_ALLOWLIST') or [], invitation_hash=invitation_hash
+        )
     except AuthError as exc:
-        audit('auth.login.failure', reason=exc.error, status_code=exc.status_code)
+        audit('auth.login.failure', reason=exc.reason or exc.error, status_code=exc.status_code)
+        if exc.reason:
+            destroy_session()
+            return redirect(f'{get_request_origin()}/login?error={exc.reason}', code=302)
         return jsonify({'error': exc.error, 'detail': exc.detail}), exc.status_code
 
     # Session fixation prevention: new sid before attaching identity
@@ -105,6 +139,7 @@ def callback():
     session.permanent = True
     session['user_id'] = result.user_id
     session['organization_id'] = result.organization_id
+    session['session_version'] = result.session_version
     ensure_csrf_token()
     audit('auth.login.success', user_id=result.user_id, organization_id=result.organization_id, method='sso')
 
@@ -128,6 +163,7 @@ def me():
             'created_at': user.created_at.isoformat() if user.created_at else None,
             'organization': {'id': org.id, 'name': org.name, 'ms_tenant_id': org.ms_tenant_id},
             'is_platform_admin': user_is_platform_admin(user),
+            'is_org_admin': bool(user.is_org_admin),
         }
     )
 
@@ -171,12 +207,17 @@ def dev_login():
         )
 
     user, org = upsert_dev_identity()
+    if not user.is_active:
+        return jsonify({'error': 'Access denied', 'detail': 'The local dev user has been removed.'}), 403
     regenerate_session()
     session.permanent = True
     session['user_id'] = user.id
     session['organization_id'] = org.id
+    session['session_version'] = user.session_version
     ensure_csrf_token()
     audit('auth.login.success', user_id=user.id, organization_id=org.id, method='dev_login')
+
+    from src.billing.admins import user_is_platform_admin
 
     return jsonify(
         {
@@ -187,6 +228,8 @@ def dev_login():
                 'email': user.email,
                 'display_name': user.display_name,
                 'organization': {'id': org.id, 'name': org.name, 'ms_tenant_id': org.ms_tenant_id},
+                'is_platform_admin': user_is_platform_admin(user),
+                'is_org_admin': bool(user.is_org_admin),
             },
         }
     )

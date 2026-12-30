@@ -85,8 +85,7 @@ export function CsvUploadForm({ uploading, setUploading, pipelineBusy }: CsvUplo
           <label className='font-semibold' htmlFor='upload-type'>
             Data type
           </label>
-          <select className={inputClassName} id='upload-type' name='type' defaultValue='crm'>
-            <option value='crm'>CRM</option>
+          <select className={inputClassName} id='upload-type' name='type' defaultValue='bd-txn'>
             <option value='bd-txn'>BD transactions</option>
             <option value='bd-accts'>BD accounts</option>
             <option value='bd-hold'>BD holdings</option>

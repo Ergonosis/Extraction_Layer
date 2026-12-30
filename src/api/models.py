@@ -62,11 +62,50 @@ class User(db.Model):
     email = db.Column(db.String(320), nullable=False)
     display_name = db.Column(db.String(255), nullable=False)
     ms_oid = db.Column(db.String(36), nullable=False)
+    is_org_admin = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
+    is_active = db.Column(db.Boolean, nullable=False, default=True, server_default=db.true())
+    session_version = db.Column(db.Integer, nullable=False, default=0, server_default='0')
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_utcnow)
     last_login = db.Column(db.DateTime(timezone=True), nullable=True)
 
     organization = db.relationship('Organization', back_populates='users')
     integrations = db.relationship('Integration', back_populates='user')
+
+
+class OrganizationInvitation(db.Model):
+    __tablename__ = 'organization_invitations'
+    __table_args__ = (
+        db.CheckConstraint("role IN ('member', 'org_admin')", name='ck_organization_invitations_role'),
+        db.CheckConstraint(
+            "status IN ('pending', 'accepted', 'revoked', 'expired')", name='ck_organization_invitations_status'
+        ),
+        db.CheckConstraint(
+            "delivery_status IN ('pending', 'sent', 'captured', 'failed')",
+            name='ck_organization_invitations_delivery_status',
+        ),
+        db.Index(
+            'uq_organization_invitations_pending',
+            'organization_id',
+            'email',
+            unique=True,
+            postgresql_where=db.text("status = 'pending'"),
+            sqlite_where=db.text("status = 'pending'"),
+        ),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    organization_id = db.Column(db.Integer, db.ForeignKey('organizations.id'), nullable=False, index=True)
+    email = db.Column(db.String(320), nullable=False)
+    role = db.Column(db.String(16), nullable=False, default='member')
+    token_hash = db.Column(db.String(64), nullable=False, unique=True)
+    invited_by_user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    status = db.Column(db.String(16), nullable=False, default='pending')
+    delivery_status = db.Column(db.String(16), nullable=False, default='pending')
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_utcnow, server_default=db.func.now())
+    expires_at = db.Column(db.DateTime(timezone=True), nullable=False)
+    accepted_at = db.Column(db.DateTime(timezone=True), nullable=True)
+
+    organization = db.relationship('Organization')
 
 
 class Integration(db.Model):
@@ -137,3 +176,94 @@ class MsGraphPermission(db.Model):
     granted_at = db.Column(db.DateTime(timezone=True), nullable=True)
 
     integration = db.relationship('Integration', back_populates='ms_graph_permissions')
+
+
+class CrmSettings(db.Model):
+    __tablename__ = 'crm_settings'
+    __table_args__ = (
+        db.UniqueConstraint('organization_id', 'provider', name='uq_crm_settings_org_provider'),
+        db.CheckConstraint(
+            "status IN ('connected', 'disabled', 'reauth_required', 'error')", name='ck_crm_settings_status'
+        ),
+        db.CheckConstraint("auth_type IN ('personal_token', 'oauth')", name='ck_crm_settings_auth_type'),
+        db.CheckConstraint(
+            "last_pull_status IS NULL OR last_pull_status IN ('succeeded', 'failed')",
+            name='ck_crm_settings_last_pull_status',
+        ),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    organization_id = db.Column(db.Integer, db.ForeignKey('organizations.id'), nullable=False)
+    provider = db.Column(db.Text, nullable=False)
+    status = db.Column(db.Text, nullable=False, default='connected')
+    external_account_id = db.Column(db.Text, nullable=True)
+    external_account_name = db.Column(db.Text, nullable=True)
+    auth_type = db.Column(db.Text, nullable=False)
+    credential_ref = db.Column(db.Text, nullable=True)
+    last_pulled_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    last_pull_status = db.Column(db.Text, nullable=True)
+    last_pull_error = db.Column(db.Text, nullable=True)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_utcnow, server_default=db.func.now())
+    updated_at = db.Column(
+        db.DateTime(timezone=True), nullable=False, default=_utcnow, onupdate=_utcnow, server_default=db.func.now()
+    )
+
+
+class CrmCredential(db.Model):
+    __tablename__ = 'crm_credentials'
+
+    crm_settings_id = db.Column(db.Integer, db.ForeignKey('crm_settings.id', ondelete='CASCADE'), primary_key=True)
+    access_token_enc = db.Column(db.LargeBinary, nullable=False)
+    updated_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_utcnow, server_default=db.func.now())
+    updated_by_user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+
+
+class CrmPullRun(db.Model):
+    __tablename__ = 'crm_pull_runs'
+    __table_args__ = (
+        db.CheckConstraint("status IN ('running', 'succeeded', 'failed')", name='ck_crm_pull_runs_status'),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    organization_id = db.Column(db.Integer, db.ForeignKey('organizations.id'), nullable=False)
+    crm_settings_id = db.Column(db.Integer, db.ForeignKey('crm_settings.id', ondelete='RESTRICT'), nullable=True)
+    provider = db.Column(db.Text, nullable=True)
+    triggered_by_user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    status = db.Column(db.Text, nullable=False, default='running')
+    started_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_utcnow, server_default=db.func.now())
+    finished_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    contact_count = db.Column(db.Integer, nullable=True)
+    error_code = db.Column(db.Text, nullable=True)
+    error_message = db.Column(db.Text, nullable=True)
+    external_account_id = db.Column(db.Text, nullable=True)
+
+
+db.Index('ix_crm_pull_runs_org_started', CrmPullRun.organization_id, CrmPullRun.started_at.desc())
+db.Index('ix_crm_pull_runs_settings_started', CrmPullRun.crm_settings_id, CrmPullRun.started_at.desc())
+
+
+class CrmContactExtract(db.Model):
+    __tablename__ = 'crm_contact_extracts'
+
+    organization_id = db.Column(db.Integer, db.ForeignKey('organizations.id'), primary_key=True)
+    provider = db.Column(db.Text, primary_key=True)
+    contact_id = db.Column(db.Text, primary_key=True)
+    pull_run_id = db.Column(db.Integer, db.ForeignKey('crm_pull_runs.id'), nullable=True)
+    name = db.Column(db.Text, nullable=False)
+    first_name = db.Column(db.Text, nullable=True)
+    last_name = db.Column(db.Text, nullable=True)
+    contact_type = db.Column(db.Text, nullable=False)
+    tags = db.Column(db.Text, nullable=False)
+    email_addresses = db.Column(db.Text, nullable=False)
+    primary_phone = db.Column(db.Text, nullable=True)
+    household_name = db.Column(db.Text, nullable=True)
+    household_id = db.Column(db.Text, nullable=True)
+    household_role = db.Column(db.Text, nullable=True)
+    assigned_to = db.Column(db.Text, nullable=True)
+    client_since = db.Column(db.Text, nullable=True)
+    spending = db.Column(db.Float, nullable=True)
+    source = db.Column(db.Text, nullable=False)
+    ingested_at = db.Column(db.DateTime(timezone=True), nullable=False)
+    raw_file_ref = db.Column(db.Text, nullable=True)
+    pulled_at = db.Column(db.DateTime(timezone=True), nullable=False)
+    pulled_by_user_id = db.Column(db.Integer, nullable=True)

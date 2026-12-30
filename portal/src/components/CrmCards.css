@@ -1,0 +1,39 @@
+.crm-history {
+  border-top: 1px solid #e2e8f0;
+  padding-top: 12px;
+}
+
+.crm-history h3 {
+  margin: 0 0 8px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.crm-history ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.crm-history li {
+  padding: 8px 0;
+  font-size: 0.875rem;
+  color: #334155;
+}
+
+.crm-history li + li {
+  border-top: 1px solid #f1f5f9;
+}
+
+.crm-history-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.integration-card .crm-error {
+  margin: 0;
+  color: #b91c1c;
+  font-size: 0.875rem;
+}

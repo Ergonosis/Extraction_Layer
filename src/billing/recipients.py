@@ -13,7 +13,9 @@ def org_billing_emails(organization_id: int) -> list[str]:
     """v1: all users in the org (deduped, lowercased for uniqueness, original casing kept)."""
     users = (
         db.session.execute(
-            db.select(User).where(User.organization_id == organization_id).order_by(User.created_at.asc())
+            db.select(User)
+            .where(User.organization_id == organization_id, User.is_active.is_(True))
+            .order_by(User.created_at.asc())
         )
         .scalars()
         .all()

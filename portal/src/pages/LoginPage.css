@@ -48,6 +48,23 @@
   line-height: 1.4;
 }
 
+.login-error {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0 0 16px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+.login-ms-button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
 .login-ms-button {
   width: 100%;
   display: inline-flex;
@@ -64,7 +81,9 @@
   font-weight: 600;
   font-family: inherit;
   cursor: pointer;
-  transition: background-color 0.15s ease, transform 0.05s ease;
+  transition:
+    background-color 0.15s ease,
+    transform 0.05s ease;
 }
 
 .login-ms-button:hover {
