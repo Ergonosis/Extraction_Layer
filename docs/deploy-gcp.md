@@ -61,7 +61,7 @@ Acceptance: browser SSO, consent, optional tenant allowlist, and Graph connect s
 
 ## Organization onboarding and invitations
 
-Microsoft SSO no longer creates organizations or users on its own. Existing organizations and users keep their access after migration `007_org_invitations`.
+Microsoft SSO no longer creates organizations or users on its own. Existing organizations and users keep their access after migration `005_crm_extracts`.
 
 1. An Ergonosis admin opens **Ergonosis Admin**, selects **Create organization**, and enters the organization name, Microsoft tenant ID, and initial organization admin's email.
 2. The **Users** tab on **Ergonosis Admin** invites members or organization admins. The **Users** tab on **Organization Admin** invites regular members only.

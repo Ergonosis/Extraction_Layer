@@ -312,15 +312,17 @@ def test_billing_gates_extractions_but_not_invitations(portal):
 
 
 def test_migration_keeps_existing_users_active():
-    migration = importlib.import_module('migrations.versions.007_org_invitations')
+    migration = importlib.import_module('migrations.versions.005_crm_extracts')
     engine = sa.create_engine('sqlite://')
     with engine.begin() as connection:
         connection.execute(sa.text('CREATE TABLE organizations (id INTEGER PRIMARY KEY)'))
-        connection.execute(sa.text('CREATE TABLE users (id INTEGER PRIMARY KEY, is_org_admin BOOLEAN)'))
-        connection.execute(sa.text('INSERT INTO users (id, is_org_admin) VALUES (1, 1)'))
+        connection.execute(sa.text('CREATE TABLE users (id INTEGER PRIMARY KEY)'))
+        connection.execute(sa.text('INSERT INTO users (id) VALUES (1)'))
         with Operations.context(MigrationContext.configure(connection)):
             migration.upgrade()
             row = connection.execute(sa.text('SELECT is_active, session_version, is_org_admin FROM users')).one()
-            assert tuple(row) == (1, 0, 1)
+            assert tuple(row) == (1, 0, 0)
             migration.downgrade()
-        assert 'organization_invitations' not in sa.inspect(connection).get_table_names()
+        inspector = sa.inspect(connection)
+        assert set(inspector.get_table_names()) == {'organizations', 'users'}
+        assert [column['name'] for column in inspector.get_columns('users')] == ['id']
