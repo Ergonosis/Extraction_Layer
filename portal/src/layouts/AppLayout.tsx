@@ -30,18 +30,20 @@ export function AppLayout() {
             >
               File Upload
             </NavLink>
-            <NavLink
-              to='/billing'
-              className={({ isActive }) => (isActive ? 'app-nav-link app-nav-link-active' : 'app-nav-link')}
-            >
-              Billing
-            </NavLink>
-            {user?.is_platform_admin ?
+            {user?.is_org_admin || user?.is_platform_admin ?
               <NavLink
-                to='/admin/billing'
+                to='/organization-admin'
                 className={({ isActive }) => (isActive ? 'app-nav-link app-nav-link-active' : 'app-nav-link')}
               >
-                Admin Billing
+                Organization Admin
+              </NavLink>
+            : null}
+            {user?.is_platform_admin ?
+              <NavLink
+                to='/admin'
+                className={({ isActive }) => (isActive ? 'app-nav-link app-nav-link-active' : 'app-nav-link')}
+              >
+                Ergonosis Admin
               </NavLink>
             : null}
           </nav>

@@ -248,7 +248,7 @@ def _on_dispute_created(obj: Any) -> bool:
                 body=(
                     f'A Stripe dispute was opened for organization_id={row.organization_id}.\n'
                     f'Portal entitlement is suspended.\n'
-                    f'Review in Admin Billing: {portal_base_url()}/admin/billing\n'
+                    f'Review in Ergonosis Admin: {portal_base_url()}/admin?tab=billing\n'
                     f'Dispute/charge ref: {_obj_get(obj, "id")} / {charge}\n'
                 ),
             )

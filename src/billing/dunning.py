@@ -54,7 +54,7 @@ def notify_past_due_immediate(row: OrganizationBilling) -> None:
         'We could not collect your latest Ergonosis Portal payment.\n\n'
         f'Please update your card within {days if days is not None else "a few"} day(s) '
         'to keep full access:\n'
-        f'  {portal}/billing\n\n'
+        f'  {portal}/organization-admin?tab=billing\n\n'
         'If you recently updated your card, you can ignore this message once payment succeeds.\n'
     )
     if _send_org_email(row.organization_id, subject=subject, body=body):
@@ -86,7 +86,7 @@ def run_dunning_pass() -> dict:
                     body = (
                         'Your Ergonosis Portal access to paid features has been suspended '
                         'because payment is still overdue.\n\n'
-                        f'Update your payment method here:\n  {portal}/billing\n\n'
+                        f'Update your payment method here:\n  {portal}/organization-admin?tab=billing\n\n'
                         'After payment succeeds, an Ergonosis admin may need to confirm access.\n'
                     )
                     if _send_org_email(row.organization_id, subject=subject, body=body):
@@ -101,7 +101,7 @@ def run_dunning_pass() -> dict:
         body = (
             'Friendly reminder: your Ergonosis Portal payment is past due.\n\n'
             f'Days remaining before access may be limited: {days if days is not None else "unknown"}.\n'
-            f'Update your card:\n  {portal}/billing\n'
+            f'Update your card:\n  {portal}/organization-admin?tab=billing\n'
         )
         if _send_org_email(row.organization_id, subject=subject, body=body):
             _mark_emailed(row, KIND_REMINDER)

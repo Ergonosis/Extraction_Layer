@@ -56,7 +56,7 @@ It does **not** hit Portal DB or webhooks by itself — use that next for end-to
 stripe listen --forward-to localhost:<api-port>/api/billing/webhooks/stripe
 ```
 
-4. Map the sandbox Stripe customer to an org in **Admin Billing** (`stripe_customer_id`, price ids, meters)
+4. Map the sandbox Stripe customer to an org in **Ergonosis Admin** under **Payment plan setup** (`stripe_customer_id`, price ids, meters)
 5. Exercise:
 
 | Scenario              | How                                                                | Expect                                                                   |
@@ -65,7 +65,7 @@ stripe listen --forward-to localhost:<api-port>/api/billing/webhooks/stripe
 | Renewal + tax         | Advance Test Clock                                                 | Invoice with tax; `invoice.paid` → entitlement active                    |
 | Failed pay + grace    | `--fail-card` or Dashboard fail                                    | `past_due`, grace, reminder email (log if `BILLING_EMAIL_ENABLED=false`) |
 | Dunning suspend       | Wait / set `suspend_after` past + `POST /api/billing/jobs/dunning` | entitlement suspended                                                    |
-| Dispute               | Dashboard create test dispute                                      | immediate suspend + admin email; Admin Billing disputes list             |
+| Dispute               | Dashboard create test dispute                                      | immediate suspend + admin email; Ergonosis Admin disputes list           |
 | Meter outbox          | Force Stripe error then `POST /api/billing/jobs/meter-retry`       | pending → sent                                                           |
 
 Job auth header: `X-Billing-Job-Secret: $BILLING_JOB_SECRET` (same as Cloud Scheduler).

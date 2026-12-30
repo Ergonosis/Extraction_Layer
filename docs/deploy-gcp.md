@@ -59,6 +59,35 @@ Acceptance: browser SSO, consent, optional tenant allowlist, and Graph connect s
 6. **Firebase:** use `GCP_PROJECT_ID` from `.env` with the deployment command's `--project` flag; keep `firebase.json` `run.serviceId` / `region` aligned with Cloud Run.
 7. **GitHub WIF** bindings for the repository (backend + Firebase deploy SA as configured in workflows).
 
+## Organization onboarding and invitations
+
+Microsoft SSO no longer creates organizations or users on its own. Existing organizations and users keep their access after migration `005_crm_extracts`.
+
+1. An Ergonosis admin opens **Ergonosis Admin**, selects **Create organization**, and enters the organization name, Microsoft tenant ID, and initial organization admin's email.
+2. The **Users** tab on **Ergonosis Admin** invites members or organization admins. The **Users** tab on **Organization Admin** invites regular members only.
+3. Invitees open the emailed link and sign in with a Microsoft account from that organization's tenant. Invitations expire after 7 days and can be used once.
+
+Invitation emails reuse the billing SMTP settings: `BILLING_SMTP_HOST`, `BILLING_SMTP_PORT`, `BILLING_SMTP_USER`, `BILLING_SMTP_USE_TLS`, `BILLING_EMAIL_FROM`, and the `EXTRACTION_PORTAL_BILLING_SMTP_PASSWORD` secret. Put the non-secret SMTP values and `INVITATION_EMAIL_ENABLED` in `.env`, and override them in `.env.staging` or `.env.prod` when an environment needs different values. Set `INVITATION_EMAIL_ENABLED=true` and redeploy the backend to enable delivery on Cloud Run. Keep the SMTP password in Secret Manager. When delivery is disabled or fails in a deployed environment, the invitation is saved and admins see a failure message with a **Resend** action. In local development, invitations are captured and the link is shown to the inviting admin.
+
+## CRM integration
+
+Each organization has its own CRM token, stored encrypted in the portal database's `crm_credentials` table using the existing `EXTRACTION_PORTAL_FERNET_KEY`. In production, this encryption key comes from Google Cloud Secret Manager.
+
+After applying the database migrations, an Ergonosis admin opens **Ergonosis Admin**, selects an organization, and can:
+
+- Set up a CRM and save, replace, or remove that organization's token in **Integrations** under **CRM integration**.
+- Assign organization admins in **Organization admins**. Existing users are regular members until an Ergonosis admin assigns this role.
+
+Organization admins can also save, replace, or remove their own organization's token in **Organization Admin** under **Integrations** → **CRM integration**. Existing CRM connections without a saved token require an admin to enter one. Saving a token requires completed billing or a free account.
+
+Each CRM provider implements `CrmProviderFactory` in `src/api/crm/factory.py`, which creates its contact client and its `CrmTokenVerifier`. Register new providers in `src/api/crm/container.py`; both admin pages list registered providers automatically. The Wealthbox verifier checks the account through `/me` and confirms contact access with a one-contact `/contacts` request.
+
+For local development, optionally seed Wealthbox settings and designate a user as an organization admin:
+
+```powershell
+uv run python -m scripts.seed_crm_settings --organization-id <id> --org-admin-email <email>
+```
+
 ## Release order
 
 Automated on `main` via GitHub Actions: (details omitted)

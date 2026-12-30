@@ -51,7 +51,6 @@ bp = Blueprint('upload', __name__)
 
 _GCS_TIMEOUT_SECONDS = 15
 _CSV_TYPES: dict[str, _CsvSpec] = {
-    'crm': _CsvSpec(blob_path='crm/latest.csv', required_headers={'id', 'name'}),
     'bd-txn': _CsvSpec(
         blob_path='bd/transactions.csv', required_headers={'transaction_id', 'account_id', 'amount', 'date'}
     ),

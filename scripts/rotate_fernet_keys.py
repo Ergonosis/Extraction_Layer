@@ -50,7 +50,7 @@ def main() -> int:
 
     from src.api.app import create_app
     from src.api.extensions import db
-    from src.api.models import MsGraphCredential, PlaidCredential
+    from src.api.models import CrmCredential, MsGraphCredential, PlaidCredential
 
     app = create_app()
     updated = 0
@@ -65,6 +65,9 @@ def main() -> int:
             rows.append(('msgraph.access_token_enc', cred, 'access_token_enc'))
             rows.append(('msgraph.refresh_token_enc', cred, 'refresh_token_enc'))
 
+        for cred in CrmCredential.query.all():
+            rows.append(('crm.access_token_enc', cred, 'access_token_enc'))
+
         for label, obj, attr in rows:
             blob = getattr(obj, attr)
             checked += 1
@@ -74,11 +77,13 @@ def main() -> int:
                 # Prove new blob decrypts; never print plaintext.
                 new_f.decrypt(new_blob)
             except InvalidToken:
-                print(f'FAIL: cannot decrypt {label} id={getattr(obj, "id", "?")}')
+                print(f'FAIL: cannot decrypt {label} id={getattr(obj, "id", getattr(obj, "crm_settings_id", "?"))}')
                 failures += 1
                 continue
             except Exception as exc:
-                print(f'FAIL: {label} id={getattr(obj, "id", "?")}: {type(exc).__name__}')
+                print(
+                    f'FAIL: {label} id={getattr(obj, "id", getattr(obj, "crm_settings_id", "?"))}: {type(exc).__name__}'
+                )
                 failures += 1
                 continue
 

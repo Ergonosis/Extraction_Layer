@@ -42,15 +42,16 @@ The portal uses **shared-schema** tenancy: one Cloud SQL / Postgres database, ev
 | Signed-in person (`oid` claim)       | `users` row scoped by `(organization_id, ms_oid)`                                 |
 | Plaid / MS Graph connection          | `integrations` row per `(user_id, provider)`, also stamped with `organization_id` |
 
-SSO (`complete_sso_login`) finds or creates the org from `tid`, then finds or creates the user in that org. The session stores only `user_id` and `organization_id`. Portal SSO authority is `https://login.microsoftonline.com/organizations` — **not** a single `EXTRACTION_PORTAL_MSGRAPH_TENANT_ID`. Optional `MS_TENANT_ALLOWLIST` restricts which Entra tenants may sign in.
+SSO (`complete_sso_login`) looks up an existing org from `tid` and never creates one. Only active members of that org, or users accepting a valid invitation for that tenant and email address, can sign in. Ergonosis admins create organizations. Invitations are single-use, expire after 7 days, and are stored only as SHA-256 hashes. The session stores only `user_id`, `organization_id`, and `session_version`. Portal SSO authority is `https://login.microsoftonline.com/organizations` — **not** a single `EXTRACTION_PORTAL_MSGRAPH_TENANT_ID`. Optional `MS_TENANT_ALLOWLIST` restricts which Entra tenants may sign in.
 
 ### Isolation rules
 
-- `login_required` rejects sessions whose `organization_id` does not match the user row.
+- `login_required` rejects sessions whose `organization_id` does not match the user row, whose user was removed, or whose `session_version` is stale.
 - Integrations / Plaid / MS Graph services load rows with **both** `user_id` and `organization_id`.
 - `ensure_provider_rows` calls `require_matching_org` so a mismatched id pair fails closed (HTTP 403).
 - Plaid and Graph tokens stay **per-user inside an org** (delegated consent). They are not shared org-wide.
-- Out of scope for #30: org admin UI, invites, roles, DB-per-tenant.
+- Organization admins can invite and remove only regular members of their own organization. Only Ergonosis admins assign organization admins.
+- Out of scope for #30: DB-per-tenant.
 
 ### GCP cost tiers (planning)
 
@@ -208,10 +209,10 @@ Required app env vars:
 
 - `EXTRACTION_PORTAL_MSGRAPH_CLIENT_ID` (loaded from the root `.env`, not Secret Manager)
 - `EXTRACTION_PORTAL_MSGRAPH_CLIENT_SECRET` (Secret Manager in production)
-- Optional: `MS_TENANT_ALLOWLIST` (comma-separated tenant IDs; empty = allow any org tenant)
+- Optional: `MS_TENANT_ALLOWLIST` (comma-separated tenant IDs; empty = no additional tenant restriction beyond existing organizations)
 - Optional: `PORTAL_POST_LOGIN_PATH` (default `/connections`)
 
-SSO uses authority `https://login.microsoftonline.com/organizations` and scopes `openid profile email`. The portal session stores only `user_id` and `organization_id` — the Microsoft SSO access token is **not** persisted.
+SSO uses authority `https://login.microsoftonline.com/organizations` and scopes `openid profile email`. The portal session stores only `user_id`, `organization_id`, and `session_version` — the Microsoft SSO access token is **not** persisted.
 
 Verify without a real Entra redirect:
 

@@ -8,8 +8,9 @@ export type AuthUser = {
   display_name: string
   created_at?: string | null
   organization: Organization
-  /** Ergonosis staff — Admin Billing access */
+  /** Ergonosis staff — Ergonosis Admin access */
   is_platform_admin?: boolean
+  is_org_admin?: boolean
 }
 
 export async function fetchCurrentUser(): Promise<AuthUser | null> {

@@ -155,13 +155,17 @@ def main() -> int:
                 }
             }
 
-        allowed = complete_sso_login('fake-code', tenant_allowlist=[], exchange_auth_code=_fake_exchange)
-        org = Organization.query.filter_by(ms_tenant_id=foreign_tid).one_or_none()
-        if org is None or allowed.organization_id != org.id:
-            fail('SSO did not create/join org from tid')
-        ok('SSO creates organization from Entra tid')
-
         from src.api.auth.service import AuthError
+
+        try:
+            complete_sso_login('fake-code', tenant_allowlist=[], exchange_auth_code=_fake_exchange)
+            fail('SSO should reject an unknown tenant')
+        except AuthError as exc:
+            if exc.reason != 'organization_not_found':
+                fail(f'unknown tenant error unexpected: {exc.reason}')
+        if Organization.query.filter_by(ms_tenant_id=foreign_tid).count():
+            fail('SSO must not create an organization')
+        ok('SSO rejects unknown Entra tenants')
 
         try:
             complete_sso_login('fake-code-2', tenant_allowlist=[tid_a], exchange_auth_code=_fake_exchange)

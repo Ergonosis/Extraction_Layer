@@ -172,7 +172,7 @@ def main() -> int:
     print('\nDone. Next manual checks:')
     print('  1) stripe listen --forward-to localhost:18080/api/billing/webhooks/stripe')
     print('  2) Trigger invoice.payment_failed / charge.dispute.created from Dashboard or CLI')
-    print('  3) Confirm Portal Billing / Admin Billing + dunning emails (log sink if email off)')
+    print('  3) Confirm Organization Admin / Ergonosis Admin + dunning emails (log sink if email off)')
     print(f'  4) Clean up: delete Test Clock {clock_id} in Dashboard → Billing → Test clocks')
     return 0
 

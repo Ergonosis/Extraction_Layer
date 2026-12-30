@@ -27,6 +27,24 @@ def disable_coverage(cov: Coverage | None, monkeypatch: pytest.MonkeyPatch):
 
 
 @pytest.fixture
+def crm(monkeypatch):
+    """Portal app with organizations and fake CRM providers."""
+    from tests.crm_helpers import crm_app
+
+    with crm_app(monkeypatch) as context:
+        yield context
+
+
+@pytest.fixture
+def portal(monkeypatch):
+    """Portal app with organizations, members, and mocked Microsoft sign-in."""
+    from tests.organization_helpers import portal_app
+
+    with portal_app(monkeypatch) as context:
+        yield context
+
+
+@pytest.fixture
 def records_dir(tmp_path, monkeypatch):
     """Isolate persistence under a fresh temp directory."""
     monkeypatch.setenv('RECORDS_DIR', str(tmp_path))

@@ -7,7 +7,10 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from src.api.extensions import db
 from src.billing.entitlement import EntitlementError, assert_commercial_access
+from src.billing.models import OrganizationBilling
+from tests.organization_helpers import CSRF, invite
 
 
 def _billing(**kwargs):
@@ -101,3 +104,16 @@ def test_invalid_organization_rejected():
     with pytest.raises(EntitlementError) as exc:
         assert_commercial_access(0)
     assert exc.value.reason == 'invalid_organization'
+
+
+def test_billing_gates_extractions_but_not_invitations(portal):
+    admin = portal.client_for(2)
+    assert invite(admin).status_code == 201
+    save = admin.put('/api/crm/wealthbox/credentials', json={'access_token': 'abc'}, headers=CSRF)
+    assert save.status_code == 403
+    for url in ('/api/plaid/export', '/api/msgraph/export', '/api/crm/pull', '/api/upload'):
+        assert admin.post(url, json={}, headers=CSRF).status_code == 403, url
+
+    db.session.add(OrganizationBilling(organization_id=1, free_account=True, status='active'))
+    db.session.commit()
+    assert admin.post('/api/crm/pull', json={}, headers=CSRF).get_json()['error'] == 'CRM_NOT_CONFIGURED'
