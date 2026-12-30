@@ -1,10 +1,13 @@
-"""Unit tests for platform admin allowlist matching."""
+"""Tests for platform admin allowlist matching and customer billing access."""
 
 from __future__ import annotations
 
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from src.billing.admins import bootstrap_admin_emails, bootstrap_admin_oids, is_platform_admin
+from tests.crm_helpers import CSRF, make_admin
 
 
 def test_bootstrap_admin_emails_parses_csv(monkeypatch):
@@ -46,3 +49,34 @@ def test_is_platform_admin_via_table_row(monkeypatch):
         assert is_platform_admin(ms_oid='ABCD-EFGH') is True
         assert is_platform_admin(email='STAFF@ergonosis.com') is True
         assert is_platform_admin(email='nope@ergonosis.com') is False
+
+
+@pytest.mark.parametrize(
+    ('method', 'path'),
+    [
+        ('get', '/api/billing/summary'),
+        ('get', '/api/billing/usage'),
+        ('get', '/api/billing/invoices'),
+        ('post', '/api/billing/setup-session'),
+        ('post', '/api/billing/portal-session'),
+    ],
+)
+def test_customer_billing_requires_administrator(crm, monkeypatch, method, path):
+    from src.billing import services
+
+    monkeypatch.setattr(services, 'customer_summary', lambda org: {'organization_id': org})
+    monkeypatch.setattr(services, 'usage_totals', lambda org: {})
+    monkeypatch.setattr(services, 'list_invoices', lambda org: [])
+    monkeypatch.setattr(services, 'create_setup_session', lambda org, **kw: {'organization_id': org})
+    monkeypatch.setattr(services, 'create_portal_session', lambda org: {'organization_id': org})
+
+    def call():
+        return getattr(crm.client, method)(path, headers=CSRF)
+
+    assert call().status_code == 403
+    make_admin()
+    assert call().status_code == 200
+    crm.sign_in(2)
+    assert call().status_code == 403
+    monkeypatch.setenv('PLATFORM_ADMIN_EMAILS', 'user2@example.com')
+    assert call().status_code == 200
