@@ -5,7 +5,7 @@ export type PipelineName = 'unification' | 'auditing'
 export type PipelineStartResult = { execution_id: string; pipeline_name: PipelineName }
 
 export async function pipelineStart(pipelineName: PipelineName): Promise<PipelineStartResult> {
-  const { data } = await api.post(`/api/pipeline_run/${pipelineName}`, undefined, { timeout: 30_000 })
+  const { data } = await api.post(`/api/pipeline_run/${pipelineName}`)
   const res = data as Partial<PipelineStartResult> | null
   if (
     !res
