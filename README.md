@@ -38,7 +38,7 @@ The API image sets `FLASK_ENV=production` and bundles `.env`, `.env.staging`, an
 (excluding `.env.dev`). Vite reads only the shared `.env`. GHA reads `.env` and `.env.<app_env>`. `GCP_PROJECT_ID` lives
 in the shared `.env`. Production secrets are injected into environment variables
 by the `secretKeyRef` bindings in `infra/portal/cloudrun.yaml`; application code
-does not call Secret Manager. Stripe and SMTP secret bindings are configured
+calls Secret Manager only to sync per-card Plaid tokens. Stripe and SMTP secret bindings are configured
 and have been tested. `STRIPE_ENABLED` controls Stripe integration. `STRIPE_ENV` independently selects
 `sandbox` in `.env.dev` or `production` in `.env.prod`; Secret Key, Webhook Secret,
 and Publishable Key are read from the matching `EXTRACTION_PORTAL_STRIPE_SANDBOX_*`

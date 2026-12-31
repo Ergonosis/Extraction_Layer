@@ -112,6 +112,10 @@ def pipeline_start(pipeline_name: str):
         return jsonify({'error': 'Invalid pipeline name'}), 400
 
     job_name = env_config[_PIPELINE_JOB_ENV_KEYS[pipeline_name]]
+    if pipeline_name == 'unification':
+        from src.api.plaid_bp.secret_store import sync_pending_cards
+
+        sync_pending_cards(session['organization_id'])
     response, status_code = _trigger_job(pipeline_name, job_name)
     exc_info = cast(Exception, response.pop('exc_info', None))
 

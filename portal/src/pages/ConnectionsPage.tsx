@@ -44,7 +44,7 @@ export function ConnectionsPage() {
         const msgraph = rows.find(row => row.provider === 'msgraph')
         const checks: Promise<void>[] = []
 
-        if (plaid && shouldHealthCheck(plaid.status)) {
+        if (plaid && (plaid.cards?.length || shouldHealthCheck(plaid.status))) {
           checks.push(
             (async () => {
               try {

@@ -14,7 +14,7 @@ from sqlalchemy.exc import IntegrityError
 
 from src.api.audit import audit
 from src.api.extensions import db
-from src.api.models import Integration, Organization, OrganizationInvitation, User
+from src.api.models import Integration, Organization, OrganizationInvitation, PlaidCredential, User
 from src.api.organizations.email import send_invitation_email
 from src.api.request_origin import get_request_origin
 from src.billing.admins import user_is_platform_admin
@@ -318,7 +318,10 @@ def revoke_invitation(
 
 
 def remove_user(actor: User, organization_id: int, user_id: int, *, platform_scope: bool = False) -> dict[str, Any]:
+    from src.api.plaid_bp import secret_store
+
     platform = _require_manager(actor, organization_id, platform_scope)
+    unsynced: list[int] = []
     try:
         _lock_org(organization_id)
         user = (
@@ -339,8 +342,17 @@ def remove_user(actor: User, organization_id: int, user_id: int, *, platform_sco
         user.is_org_admin = False
         user.session_version += 1
         for integration in Integration.query.filter_by(user_id=user.id, organization_id=organization_id).all():
-            if integration.plaid_credential is not None:
-                db.session.delete(integration.plaid_credential)
+            for cred in list(integration.plaid_credentials):
+                if secret_store.lock_card(cred.id) is None:
+                    continue
+                try:
+                    secret_store.delete_card_token(organization_id, cred.card_id)
+                except secret_store.SecretStoreError as exc:
+                    raise MembershipError(
+                        'PLAID_CLEANUP_FAILED', "Could not remove this user's Plaid cards. Please try again.", 503
+                    ) from exc
+                unsynced.append(cred.id)
+                db.session.delete(cred)
             if integration.ms_graph_credential is not None:
                 db.session.delete(integration.ms_graph_credential)
             for permission in list(integration.ms_graph_permissions or []):
@@ -352,6 +364,12 @@ def remove_user(actor: User, organization_id: int, user_id: int, *, platform_sco
         db.session.commit()
     except MembershipError:
         db.session.rollback()
+        if unsynced:
+            # These secrets are already gone; mark the cards so the next sync restores them.
+            PlaidCredential.query.filter(PlaidCredential.id.in_(unsynced)).update(
+                {'pipeline_synced_at': None}, synchronize_session=False
+            )
+            db.session.commit()
         raise
     audit('organization.user.removed', user_id=actor.id, organization_id=organization_id, target_user_id=user_id)
     return {'id': user_id, 'removed': True}

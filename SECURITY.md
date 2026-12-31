@@ -49,7 +49,8 @@ SSO (`complete_sso_login`) looks up an existing org from `tid` and never creates
 - `login_required` rejects sessions whose `organization_id` does not match the user row, whose user was removed, or whose `session_version` is stale.
 - Integrations / Plaid / MS Graph services load rows with **both** `user_id` and `organization_id`.
 - `ensure_provider_rows` calls `require_matching_org` so a mismatched id pair fails closed (HTTP 403).
-- Plaid and Graph tokens stay **per-user inside an org** (delegated consent). They are not shared org-wide.
+- Plaid and Graph tokens stay **per-user inside an org** (delegated consent). In the portal they are not shared org-wide. A `card_id` resolves only among the caller's own Plaid cards.
+- In production, every Plaid card in an organization is also available to the unification pipeline, which treats that organization's transactions as firm-wide.
 - Organization admins can invite and remove only regular members of their own organization. Only Ergonosis admins assign organization admins.
 - Out of scope for #30: DB-per-tenant.
 
@@ -88,12 +89,12 @@ App-layer cookies/CSRF/rate limits/Fernet are covered by #20 / #28. This section
 
 ### Cloud SQL and optional private Redis
 
-| Resource    | Production pattern                                                                                                         |
-| ----------- | -------------------------------------------------------------------------------------------------------------------------- |
-| Cloud SQL   | Private IP **or** Unix socket via Cloud SQL connector: `postgresql://USER:PASS@/DB?host=/cloudsql/PROJECT:REGION:INSTANCE` |
-| Memorystore | Private VPC IP, e.g. `redis://10.x.x.x:6379/0` (enable AUTH when available); **not** a public `:6379`                      |
-| Cloud Run   | Built-in Cloud SQL socket; private networking is needed only for private SQL or optional Redis                             |
-| Secrets     | Cloud Run `secretKeyRef` injection, runtime SA with `roles/secretmanager.secretAccessor` + `roles/cloudsql.client` only    |
+| Resource    | Production pattern                                                                                                                                          |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Cloud SQL   | Private IP **or** Unix socket via Cloud SQL connector: `postgresql://USER:PASS@/DB?host=/cloudsql/PROJECT:REGION:INSTANCE`                                  |
+| Memorystore | Private VPC IP, e.g. `redis://10.x.x.x:6379/0` (enable AUTH when available); **not** a public `:6379`                                                       |
+| Cloud Run   | Built-in Cloud SQL socket; private networking is needed only for private SQL or optional Redis                                                              |
+| Secrets     | Cloud Run `secretKeyRef` injection, runtime SA with `roles/secretmanager.secretAccessor`, `roles/cloudsql.client`, and a narrow role for Plaid card secrets |
 
 TLS terminates at Cloud Run / HTTPS load balancer. `FLASK_ENV=production` automatically enables Secure cookies, which the production boot guard checks (see `src/api/app.py`). Never set `ENABLE_DEV_LOGIN` in production.
 
@@ -152,7 +153,7 @@ Mutating requests (`POST` / `PUT` / `DELETE` / `PATCH`) must send header `X-CSRF
 
 ## Loading secrets from GCP
 
-Cloud Run injects secrets through the `secretKeyRef` bindings in `infra/portal/cloudrun.yaml`. Application code reads the resulting environment variables and does not call Secret Manager. Flask's `SECRET_KEY` reads `EXTRACTION_PORTAL_FLASK_SECRET_KEY`. The migration Job injects Flask, Fernet, and database secrets through `deploy/render-sql-job.py`.Locally, keep credentials in the gitignored `.env.secret`; `.env`, `.env.prod`, and `.env.dev` contain only non-secret settings.
+Cloud Run injects secrets through the `secretKeyRef` bindings in `infra/portal/cloudrun.yaml`. Application code reads the resulting environment variables. Its only direct Secret Manager calls write and delete per-card Plaid tokens (see Plaid Link lifecycle). Flask's `SECRET_KEY` reads `EXTRACTION_PORTAL_FLASK_SECRET_KEY`. The migration Job injects Flask, Fernet, and database secrets through `deploy/render-sql-job.py`.Locally, keep credentials in the gitignored `.env.secret`; `.env`, `.env.prod`, and `.env.dev` contain only non-secret settings.
 
 ## Fernet key (`EXTRACTION_PORTAL_FERNET_KEY`)
 
@@ -224,7 +225,11 @@ uv run python -m tests.integration.verify_portal_auth
 
 - `POST /connect` (10/min), `POST /exchange` (5/min), `POST /disconnect` (5/min) require login + CSRF.
 - `GET /status` (15/min) requires login; never returns access tokens.
-- Access tokens are Fernet-encrypted into `plaid_credentials.access_token_enc` before any DB write. Plaintext exists only in memory for Plaid API calls.
+- Each user can link several cards. One card is one Plaid Item, stored as one `plaid_credentials` row with a random 32-character hex `card_id`.
+- `POST /connect` with a `card_id` opens Link in update mode and keeps the card's ID and token. `POST /disconnect` and `POST /export` take a `card_id`; it may be omitted only when the caller has one card. `GET /status` checks every card.
+- `POST /exchange` rejects a card whose institution and accounts match one already linked in the organization (409) and removes the new Item.
+- Access tokens are Fernet-encrypted into `plaid_credentials.access_token_enc` before any DB write. Plaintext exists only in memory for Plaid API calls and the Secret Manager sync below.
+- **Pipeline sync** (`src/api/plaid_bp/secret_store.py`): when `APP_ENV=prod`, each token is also written to Secret Manager as `PLAID_CARD_TOKEN__ORG_{organization_id}__CARD_{card_id}` with labels `kind=plaid-card-token` and `org_id`. `PLAID_SECRET_SYNC_ENABLED` overrides the default. The portal never reads these secrets. Failed writes are retried on the next status check and when the organization starts unification. Disconnecting a card or removing its user deletes the secret first and fails with 503 if that is not possible.
 - Local/sandbox: set `EXTRACTION_PORTAL_PLAID_CLIENT_ID`, `EXTRACTION_PORTAL_PLAID_SANDBOX_SECRET`, `PLAID_ENV=sandbox`, and `EXTRACTION_PORTAL_FERNET_KEY`.
 
 ```bash

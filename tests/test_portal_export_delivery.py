@@ -14,7 +14,8 @@ from src.billing import hooks as billing_hooks
 @pytest.fixture
 def export_dependencies(monkeypatch):
     integration = SimpleNamespace(
-        status='connected', plaid_credential=SimpleNamespace(access_token_enc=b'ciphertext', item_id='item-test')
+        status='connected',
+        plaid_credentials=[SimpleNamespace(access_token_enc=b'ciphertext', item_id='item-test', status='connected')],
     )
     monkeypatch.setattr(service, '_plaid_integration', lambda **_: integration)
     monkeypatch.setattr(service, 'get_plaid_client', lambda: 'mock-client')
@@ -67,6 +68,7 @@ def test_export_failure_still_cleans_temporary_directory(export_dependencies, mo
 
 def test_disconnected_export_is_rejected_before_fetch(export_dependencies, monkeypatch):
     export_dependencies.status = 'not_connected'
+    export_dependencies.plaid_credentials = []
     fetch = MagicMock()
     monkeypatch.setattr(service, 'fetch_and_store', fetch)
     with pytest.raises(service.PlaidServiceError) as error:
