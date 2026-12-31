@@ -193,7 +193,7 @@ export function CrmCards() {
             {error}
           </p>
           <div className='integration-card-actions'>
-            <button type='button' className='btn-secondary' onClick={retry}>
+            <button type='button' className='btn-primary' onClick={retry}>
               Try again
             </button>
           </div>
