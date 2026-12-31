@@ -4,8 +4,7 @@ FROM ghcr.io/astral-sh/uv:0.13 AS uv
 
 FROM python:${PYTHON_VERSION}-slim
 
-ENV PYTHON_JIT=1 \
-    PYTHONDONTWRITEBYTECODE=1 \
+ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     UV_PYTHON_DOWNLOADS=never \
     PATH="/app/.venv/bin:$PATH" \
