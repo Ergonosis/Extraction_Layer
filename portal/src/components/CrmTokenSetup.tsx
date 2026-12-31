@@ -158,6 +158,12 @@ export function CrmTokenSetup({ organizationId }: { organizationId?: number }) {
   const [setup, setSetup] = useState<CrmSetup | null>(null)
   const [chosen, setChosen] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [attempt, setAttempt] = useState(0)
+
+  function retry() {
+    setError(null)
+    setAttempt(count => count + 1)
+  }
 
   async function load() {
     try {
@@ -181,13 +187,20 @@ export function CrmTokenSetup({ organizationId }: { organizationId?: number }) {
     return () => {
       cancelled = true
     }
-  }, [organizationId])
+  }, [organizationId, attempt])
 
   if (!setup) {
     return error ?
-        <p className='admin-panel-error' role='alert'>
-          {error}
-        </p>
+        <div>
+          <p className='admin-panel-error' role='alert'>
+            {error}
+          </p>
+          <div className='integration-card-actions'>
+            <button type='button' className='btn-primary' onClick={retry}>
+              Try again
+            </button>
+          </div>
+        </div>
       : <p role='status'>Loading CRM setup…</p>
   }
 

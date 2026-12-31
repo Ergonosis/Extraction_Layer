@@ -22,7 +22,14 @@ class PortalSessionInterface(SqlAlchemySessionInterface):
     def open_session(self, app: Flask, request: Request):
         if request.method in {'GET', 'HEAD'} and request.path in {'/api/health', '/api/ready'}:
             return NullSession()
-        return super().open_session(app, request)
+        already_open = self.client.session().in_transaction()
+        try:
+            return super().open_session(app, request)
+        finally:
+            if not already_open:
+                # Release the connection before the rate limiter borrows one, so
+                # concurrent requests cannot exhaust the pool waiting on each other.
+                self.client.session.rollback()
 
     def __init__(self, app: Flask):
         self.app = app
