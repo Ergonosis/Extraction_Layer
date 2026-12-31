@@ -181,11 +181,23 @@ export function CrmCards() {
     void Promise.resolve().then(load)
   }, [load])
 
+  function retry() {
+    setError(null)
+    void load()
+  }
+
   if (crms === null) {
     return error ?
-        <p className='connections-error' role='alert'>
-          {error}
-        </p>
+        <div>
+          <p className='connections-error' role='alert'>
+            {error}
+          </p>
+          <div className='integration-card-actions'>
+            <button type='button' className='btn-primary' onClick={retry}>
+              Try again
+            </button>
+          </div>
+        </div>
       : <p className='connections-loading' role='status'>
           Loading CRM connections…
         </p>

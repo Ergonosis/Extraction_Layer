@@ -33,7 +33,10 @@ export function clearCsrfToken(): void {
 export const api: AxiosInstance = axios.create({
   baseURL: '/',
   withCredentials: true,
-  timeout: 8000,
+  // Long enough to outlast a Cloud Run cold start.
+  timeout: 30000,
+  // Report timeouts as ETIMEDOUT so they can be told apart from dropped connections.
+  transitional: { clarifyTimeoutError: true },
   headers: { Accept: 'application/json' },
 })
 
