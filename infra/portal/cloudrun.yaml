@@ -99,10 +99,10 @@ spec:
             httpGet:
               path: /api/ready
               port: 8080
-            initialDelaySeconds: 5
-            periodSeconds: 5
+            initialDelaySeconds: 0
+            periodSeconds: 2
             timeoutSeconds: 2
-            failureThreshold: 12
+            failureThreshold: 32
           livenessProbe:
             httpGet:
               path: /api/health

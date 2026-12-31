@@ -34,7 +34,9 @@ export function userFacingApiError(err: unknown, fallback: string): string {
   if (!isAxiosError(err)) return fallback
 
   if (!err.response) {
-    return 'Could not reach the API. Is the server running?'
+    return err.code === 'ETIMEDOUT' ?
+        'The server took too long to respond. Try again.'
+      : 'Could not reach the server. Check your connection and try again.'
   }
 
   const status = err.response.status

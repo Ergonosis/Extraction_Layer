@@ -62,7 +62,7 @@ function credentialsUrl(provider: string, organizationId?: number): string {
 }
 
 export async function saveCrmToken(provider: string, token: string, organizationId?: number): Promise<void> {
-  await api.put(credentialsUrl(provider, organizationId), { access_token: token }, { timeout: 20000 })
+  await api.put(credentialsUrl(provider, organizationId), { access_token: token }, { timeout: 30000 })
 }
 
 export async function removeCrmToken(provider: string, organizationId?: number): Promise<void> {
