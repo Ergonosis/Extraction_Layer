@@ -69,6 +69,39 @@ Microsoft SSO no longer creates organizations or users on its own. Existing orga
 
 Invitation emails reuse the billing SMTP settings: `BILLING_SMTP_HOST`, `BILLING_SMTP_PORT`, `BILLING_SMTP_USER`, `BILLING_SMTP_USE_TLS`, `BILLING_EMAIL_FROM`, and the `EXTRACTION_PORTAL_BILLING_SMTP_PASSWORD` secret. Put the non-secret SMTP values and `INVITATION_EMAIL_ENABLED` in `.env`, and override them in `.env.staging` or `.env.prod` when an environment needs different values. Set `INVITATION_EMAIL_ENABLED=true` and redeploy the backend to enable delivery on Cloud Run. Keep the SMTP password in Secret Manager. When delivery is disabled or fails in a deployed environment, the invitation is saved and admins see a failure message with a **Resend** action. In local development, invitations are captured and the link is shown to the inviting admin.
 
+## Plaid cards and the unification pipeline
+
+Users can link several Plaid cards. Migration `006_multi_plaid_cards` keeps existing connections and gives each a `card_id`. In production the portal writes each card's access token to Secret Manager as `PLAID_CARD_TOKEN__ORG_{organization_id}__CARD_{card_id}`, labeled `kind=plaid-card-token` and `org_id={organization_id}`. Sync is off in dev and staging because they share the GCP project. `PLAID_SECRET_SYNC_ENABLED` can override this.
+
+Before deploying, grant the production portal service account these permissions. Without them, cards are saved but not synced, and disconnecting a card or removing a user who has cards fails. `secrets.create` is checked on the project and cannot be limited by prefix.
+
+```bash
+PROJECT=auspicious-silo-492102-j6
+NUMBER=$(gcloud projects describe "$PROJECT" --format='value(projectNumber)')
+MEMBER=serviceAccount:extraction-portal-run@$PROJECT.iam.gserviceaccount.com
+
+gcloud iam roles create plaidCardSecretCreator --project="$PROJECT" \
+  --permissions=secretmanager.secrets.create
+gcloud iam roles create plaidCardSecretWriter --project="$PROJECT" \
+  --permissions=secretmanager.versions.add,secretmanager.secrets.delete
+
+gcloud projects add-iam-policy-binding "$PROJECT" --member="$MEMBER" \
+  --role="projects/$PROJECT/roles/plaidCardSecretCreator" --condition=None
+gcloud projects add-iam-policy-binding "$PROJECT" --member="$MEMBER" \
+  --role="projects/$PROJECT/roles/plaidCardSecretWriter" \
+  --condition="title=plaid-card-secrets,expression=resource.name.startsWith('projects/$NUMBER/secrets/PLAID_CARD_TOKEN__')"
+```
+
+These roles grant no read access. If the service account holds `roles/secretmanager.secretAccessor` on the whole project, that broader grant still lets it read card secrets; prefer per-secret bindings for the portal's own secrets.
+
+Rollout order:
+
+1. Grant the permissions above.
+2. Confirm the portal and the pipeline use the same Plaid client ID and environment.
+3. Deploy the unification pipeline's multi-card support.
+4. Deploy the portal backend, then the frontend.
+5. Open **Connections** or start unification from the portal to sync existing cards. `plaid_credentials.pipeline_synced_at` is empty for cards still waiting to sync.
+
 ## CRM integration
 
 Each organization has its own CRM token, stored encrypted in the portal database's `crm_credentials` table using the existing `EXTRACTION_PORTAL_FERNET_KEY`. In production, this encryption key comes from Google Cloud Secret Manager.

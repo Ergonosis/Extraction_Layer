@@ -1,6 +1,7 @@
 """SQLAlchemy models for the portal (multi-organization schema)."""
 
 from datetime import UTC, datetime
+from uuid import uuid4
 
 from src.api.extensions import db
 
@@ -130,8 +131,8 @@ class Integration(db.Model):
 
     organization = db.relationship('Organization', back_populates='integrations')
     user = db.relationship('User', back_populates='integrations')
-    plaid_credential = db.relationship(
-        'PlaidCredential', back_populates='integration', uselist=False, cascade='all, delete-orphan'
+    plaid_credentials = db.relationship(
+        'PlaidCredential', back_populates='integration', cascade='all, delete-orphan', order_by='PlaidCredential.id'
     )
     ms_graph_credential = db.relationship(
         'MsGraphCredential', back_populates='integration', uselist=False, cascade='all, delete-orphan'
@@ -141,16 +142,32 @@ class Integration(db.Model):
     )
 
 
+def _new_card_id() -> str:
+    return uuid4().hex
+
+
 class PlaidCredential(db.Model):
+    """One linked Plaid card (a single Plaid Item and its access token)."""
+
     __tablename__ = 'plaid_credentials'
+    __table_args__ = (
+        db.UniqueConstraint('card_id', name='uq_plaid_credentials_card_id'),
+        db.CheckConstraint("status IN ('connected', 'reauth_required', 'error')", name='ck_plaid_credentials_status'),
+    )
 
     id = db.Column(db.Integer, primary_key=True)
-    integration_id = db.Column(db.Integer, db.ForeignKey('integrations.id'), nullable=False, unique=True)
+    integration_id = db.Column(db.Integer, db.ForeignKey('integrations.id'), nullable=False, index=True)
     access_token_enc = db.Column(db.LargeBinary, nullable=False)
     item_id = db.Column(db.String(255), nullable=False)
     institution_name = db.Column(db.String(255), nullable=True)
+    card_id = db.Column(db.String(32), nullable=False, default=_new_card_id)
+    status = db.Column(db.String(32), nullable=False, default='connected', server_default='connected')
+    connected_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_utcnow, server_default=db.func.now())
+    institution_id = db.Column(db.String(255), nullable=True)
+    account_summary = db.Column(db.Text, nullable=True)
+    pipeline_synced_at = db.Column(db.DateTime(timezone=True), nullable=True)
 
-    integration = db.relationship('Integration', back_populates='plaid_credential')
+    integration = db.relationship('Integration', back_populates='plaid_credentials')
 
 
 class MsGraphCredential(db.Model):

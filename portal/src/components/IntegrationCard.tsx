@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react'
+
 import type { Integration } from '../api/integrations'
 import { MSGraphConnect } from './MSGraphConnect'
 import { PermissionSelector } from './PermissionSelector'
@@ -19,11 +20,7 @@ type Props = {
   onMsGraphUpdated?: (next: Integration) => void
 }
 
-export function IntegrationCard({
-  integration,
-  onPlaidUpdated,
-  onMsGraphUpdated,
-}: Props) {
+export function IntegrationCard({ integration, onPlaidUpdated, onMsGraphUpdated }: Props) {
   const statusClass = `status-badge status-${integration.status}`
   const statusText = STATUS_LABELS[integration.status] || integration.status
   const isPlaid = integration.provider === 'plaid'
@@ -35,50 +32,48 @@ export function IntegrationCard({
   }, [])
 
   return (
-    <article className="integration-card">
-      <header className="integration-card-header">
+    <article className='integration-card'>
+      <header className='integration-card-header'>
         <h2>{integration.label}</h2>
         <span className={statusClass}>{statusText}</span>
       </header>
 
-      <div className="integration-card-body">
-        {integration.connected_account ? (
-          <p>
-            Account: <strong>{integration.connected_account}</strong>
-          </p>
-        ) : (
-          <p className="integration-muted">No account connected yet.</p>
-        )}
-        {integration.connected_at && (
-          <p className="integration-muted">
-            Connected {new Date(integration.connected_at).toLocaleString()}
-          </p>
-        )}
-        {integration.status === 'reauth_required' && (
-          <p className="integration-health-warn" role="status">
-            Connection health check failed. Reconnect to restore access, or disconnect
-            to remove stored credentials.
-          </p>
-        )}
+      {isPlaid ?
+        !integration.cards?.length && (
+          <div className='integration-card-body'>
+            <p className='integration-muted'>No account connected yet.</p>
+          </div>
+        )
+      : <div className='integration-card-body'>
+          {integration.connected_account ?
+            <p>
+              Account: <strong>{integration.connected_account}</strong>
+            </p>
+          : <p className='integration-muted'>No account connected yet.</p>}
+          {integration.connected_at && (
+            <p className='integration-muted'>Connected {new Date(integration.connected_at).toLocaleString()}</p>
+          )}
+          {integration.status === 'reauth_required' && (
+            <p className='integration-health-warn' role='status'>
+              Connection health check failed. Reconnect to restore access, or disconnect to remove stored credentials.
+            </p>
+          )}
 
-        {isMsGraph && onMsGraphUpdated && (
-          <PermissionSelector
-            integration={integration}
-            onUpdated={onMsGraphUpdated}
-            onSelectionChange={onSelectionChange}
-          />
-        )}
-      </div>
+          {isMsGraph && onMsGraphUpdated && (
+            <PermissionSelector
+              integration={integration}
+              onUpdated={onMsGraphUpdated}
+              onSelectionChange={onSelectionChange}
+            />
+          )}
+        </div>
+      }
 
-      {isPlaid && onPlaidUpdated ? (
+      {isPlaid && onPlaidUpdated ?
         <PlaidConnect integration={integration} onUpdated={onPlaidUpdated} />
-      ) : isMsGraph && onMsGraphUpdated ? (
-        <MSGraphConnect
-          integration={integration}
-          onUpdated={onMsGraphUpdated}
-          connectScopes={connectScopes}
-        />
-      ) : null}
+      : isMsGraph && onMsGraphUpdated ?
+        <MSGraphConnect integration={integration} onUpdated={onMsGraphUpdated} connectScopes={connectScopes} />
+      : null}
     </article>
   )
 }

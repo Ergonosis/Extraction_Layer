@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from src.api.extensions import db
 from src.api.integrations.constants import MS_GRAPH_SCOPE_LABELS, PROVIDER_LABELS, SUPPORTED_PROVIDERS
-from src.api.models import Integration
+from src.api.models import Integration, PlaidCredential
 from src.api.tenancy import require_matching_org
 
 
@@ -50,12 +50,22 @@ def ensure_provider_rows(*, user_id: int, organization_id: int) -> list[Integrat
     return [existing[provider] for provider in SUPPORTED_PROVIDERS]
 
 
+def _plaid_card_payload(cred: PlaidCredential) -> dict:
+    return {
+        'card_id': cred.card_id,
+        'institution_name': cred.institution_name,
+        'account_summary': cred.account_summary,
+        'status': cred.status,
+        'connected_at': _iso(cred.connected_at),
+    }
+
+
 def serialize_integration(row: Integration) -> dict:
     permissions: list[dict] = []
     if row.provider == 'msgraph':
         permissions = _msgraph_permissions_payload(row)
 
-    return {
+    payload = {
         'provider': row.provider,
         'label': PROVIDER_LABELS.get(row.provider, row.provider),
         'status': row.status,
@@ -64,6 +74,9 @@ def serialize_integration(row: Integration) -> dict:
         'updated_at': _iso(row.updated_at),
         'permissions': permissions,
     }
+    if row.provider == 'plaid':
+        payload['cards'] = [_plaid_card_payload(cred) for cred in row.plaid_credentials]
+    return payload
 
 
 def list_integrations(*, user_id: int, organization_id: int) -> list[dict]:

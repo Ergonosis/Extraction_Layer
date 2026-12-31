@@ -11,6 +11,7 @@ Usage:
   uv run python -m scripts.run_portal_plaid_export
   uv run python -m scripts.run_portal_plaid_export --start-date 2024-01-01 --end-date 2024-12-31
   uv run python -m scripts.run_portal_plaid_export --window-days 30
+  uv run python -m scripts.run_portal_plaid_export --card-id <card id>
   uv run python -m scripts.run_portal_plaid_export --open
 
 Never prints access tokens.
@@ -95,6 +96,7 @@ def _open_file(path: Path) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description='Export Plaid data via the portal API for the local dev user.')
+    parser.add_argument('--card-id', help='Plaid card ID (required when more than one card is linked)')
     parser.add_argument('--start-date', help='YYYY-MM-DD (optional)')
     parser.add_argument('--end-date', help='YYYY-MM-DD (optional)')
     parser.add_argument('--window-days', type=int, help='Pull the last N days (optional; alternative to start/end)')
@@ -159,7 +161,18 @@ def main() -> int:
         )
         return 1
 
+    cards = plaid.get('cards') or []
+    if not args.card_id and len(cards) > 1:
+        print('\nMore than one Plaid card is linked. Pass --card-id with one of:', file=sys.stderr)
+        for card in cards:
+            print(
+                f'  {card["card_id"]}  {card.get("institution_name")}  {card.get("account_summary")}', file=sys.stderr
+            )
+        return 1
+
     body: dict = {}
+    if args.card_id:
+        body['card_id'] = args.card_id
     if args.window_days is not None:
         body['window_days'] = args.window_days
     if args.start_date:

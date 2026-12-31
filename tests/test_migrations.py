@@ -4,6 +4,7 @@ import importlib
 import logging
 from pathlib import Path
 
+import pytest
 import sqlalchemy as sa
 from alembic import command
 from alembic.config import Config
@@ -52,3 +53,46 @@ def test_migration_keeps_existing_users_active():
         inspector = sa.inspect(connection)
         assert set(inspector.get_table_names()) == {'organizations', 'users'}
         assert [column['name'] for column in inspector.get_columns('users')] == ['id']
+
+
+def test_migration_backfills_plaid_cards_and_allows_several():
+    migration = importlib.import_module('migrations.versions.006_multi_plaid_cards')
+    engine = sa.create_engine('sqlite://')
+    with engine.begin() as connection:
+        for sql in (
+            (
+                'CREATE TABLE integrations (id INTEGER PRIMARY KEY, status VARCHAR(32), connected_at DATETIME, '
+                'updated_at DATETIME)'
+            ),
+            (
+                'CREATE TABLE plaid_credentials (id INTEGER PRIMARY KEY, integration_id INTEGER NOT NULL UNIQUE '
+                'REFERENCES integrations(id), item_id VARCHAR(255) NOT NULL)'
+            ),
+            (
+                "INSERT INTO integrations VALUES (1, 'reauth_required', '2026-01-02 03:04:05', '2026-02-01 00:00:00'), "
+                "(2, 'connecting', NULL, '2026-03-01 00:00:00')"
+            ),
+            "INSERT INTO plaid_credentials VALUES (1, 1, 'a'), (2, 2, 'b')",
+        ):
+            connection.execute(sa.text(sql))
+        with Operations.context(MigrationContext.configure(connection)):
+            migration.upgrade()
+            rows = connection.execute(
+                sa.text('SELECT card_id, status, connected_at, pipeline_synced_at FROM plaid_credentials ORDER BY id')
+            ).all()
+            assert all(len(row.card_id) == 32 and row.card_id == row.card_id.lower() for row in rows)
+            assert rows[0].card_id != rows[1].card_id
+            assert [row.status for row in rows] == ['reauth_required', 'connected']
+            assert rows[0].connected_at.startswith('2026-01-02') and rows[1].connected_at.startswith('2026-03-01')
+            assert rows[0].pipeline_synced_at is None
+
+            connection.execute(
+                sa.text("INSERT INTO plaid_credentials (id, integration_id, item_id, card_id) VALUES (3, 1, 'c', 'x')")
+            )
+            with pytest.raises(RuntimeError):
+                migration.downgrade()
+            connection.execute(sa.text('DELETE FROM plaid_credentials WHERE id = 3'))
+            migration.downgrade()
+        inspector = sa.inspect(connection)
+        assert [c['name'] for c in inspector.get_columns('plaid_credentials')] == ['id', 'integration_id', 'item_id']
+        assert inspector.get_unique_constraints('plaid_credentials')[0]['column_names'] == ['integration_id']

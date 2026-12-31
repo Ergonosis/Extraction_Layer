@@ -139,6 +139,7 @@ def main() -> int:
     }
     mock_client.item_get.return_value.to_dict.return_value = {'item': {'institution_id': 'ins_3'}}
     mock_client.institutions_get_by_id.return_value.to_dict.return_value = {'institution': {'name': 'Chase'}}
+    mock_client.accounts_get.return_value.to_dict.return_value = {'accounts': [{'name': 'Checking', 'mask': '1234'}]}
 
     with patch('src.api.plaid_bp.service.get_plaid_client', return_value=mock_client):
         resp = client.post(
@@ -164,6 +165,25 @@ def main() -> int:
         if plain != 'access-sandbox-plaintext-secret':
             fail('decrypt did not recover access token')
     ok('credential stored encrypted; decrypt round-trip OK')
+
+    step('Second card is added and disconnected independently')
+    mock_client.item_public_token_exchange.return_value = {
+        'access_token': 'access-sandbox-second',
+        'item_id': 'item-verify-2',
+    }
+    mock_client.accounts_get.return_value.to_dict.return_value = {'accounts': [{'name': 'Savings', 'mask': '5678'}]}
+    with patch('src.api.plaid_bp.service.get_plaid_client', return_value=mock_client):
+        resp = client.post(
+            '/api/plaid/exchange', headers={'X-CSRF-Token': csrf}, json={'public_token': 'public-sandbox-second'}
+        )
+        if resp.status_code != 200 or len(resp.get_json()['integration']['cards']) != 2:
+            fail(f'expected two cards: {resp.status_code} {resp.get_json()}')
+        second = resp.get_json()['card_id']
+        resp = client.post('/api/plaid/disconnect', headers={'X-CSRF-Token': csrf}, json={'card_id': second})
+    if resp.status_code != 200 or len(resp.get_json()['integration']['cards']) != 1:
+        fail(f'expected one card left: {resp.status_code} {resp.get_json()}')
+    mock_client.item_remove.reset_mock()
+    ok('second card added and removed')
 
     step('Status healthy stays connected')
     mock_client.item_get.return_value.to_dict.return_value = {
@@ -198,9 +218,9 @@ def main() -> int:
     # Restore a connected credential first (status check set reauth)
     with app.app_context():
         row = Integration.query.filter_by(user_id=user_id, provider='plaid').one()
-        if row.plaid_credential is None:
+        if not row.plaid_credentials:
             fail('expected credential before disconnect')
-        cred_id = row.plaid_credential.id
+        cred_id = row.plaid_credentials[0].id
 
     with patch('src.api.plaid_bp.service.get_plaid_client', return_value=mock_client):
         resp = client.post('/api/plaid/disconnect', headers={'X-CSRF-Token': csrf})

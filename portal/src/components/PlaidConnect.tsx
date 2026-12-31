@@ -1,27 +1,36 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { isAxiosError } from 'axios'
-import { usePlaidLink, type PlaidLinkOnSuccess } from 'react-plaid-link'
+import { type PlaidLinkOnSuccess, usePlaidLink } from 'react-plaid-link'
+
 import { userFacingApiError } from '../api/errors'
-import {
-  plaidCancel,
-  plaidConnect,
-  plaidDisconnect,
-  plaidExchange,
-  plaidExport,
-} from '../api/plaid'
-import type { Integration } from '../api/integrations'
+import type { Integration, PlaidCard } from '../api/integrations'
+import { plaidCancel, plaidConnect, plaidDisconnect, plaidExchange, plaidExport, plaidStatus } from '../api/plaid'
 import { useToast } from '../context/ToastContext'
 import { ConfirmDialog } from './ConfirmDialog'
 
-type Props = {
-  integration: Integration
-  onUpdated: (next: Integration) => void
+type Props = { integration: Integration; onUpdated: (next: Integration) => void }
+
+/** An open Link flow. cardId is null when adding a new card. */
+type LinkFlow = { token: string; cardId: string | null }
+
+const CARD_STATUS_LABELS: Record<string, string> = {
+  connected: 'Connected',
+  reauth_required: 'Reauth required',
+  error: 'Error',
+}
+
+function cardName(card: PlaidCard): string {
+  return card.institution_name || 'Bank connection'
+}
+
+function shortSummary(summary: string): string {
+  const accounts = summary.split(', ')
+  if (accounts.length <= 3) return summary
+  return `${accounts.slice(0, 2).join(', ')} and ${accounts.length - 2} more`
 }
 
 /**
- * Keeps usePlaidLink mounted for one link_token. Does NOT auto-open —
- * React StrictMode remounts destroy handlers, which races auto-open and
- * leaves the UI stuck. Opening from a click is reliable.
+ * Keeps usePlaidLink mounted for one link_token. Does NOT auto-open — React StrictMode remounts destroy handlers, which
+ * races auto-open and leaves the UI stuck. Opening from a click is reliable.
  */
 function PlaidLinkControls({
   token,
@@ -34,24 +43,15 @@ function PlaidLinkControls({
   onExit: () => void
   disabled: boolean
 }) {
-  const { open, ready, error } = usePlaidLink({
-    token,
-    onSuccess,
-    onExit,
-  })
+  const { open, ready, error } = usePlaidLink({ token, onSuccess, onExit })
 
   return (
     <>
-      <button
-        type="button"
-        className="btn-primary"
-        disabled={disabled || !ready}
-        onClick={() => open()}
-      >
+      <button type='button' className='btn-primary' disabled={disabled || !ready} onClick={() => open()}>
         {!ready ? 'Loading Plaid…' : 'Continue to Plaid'}
       </button>
       {error && (
-        <p className="plaid-connect-error">
+        <p className='plaid-connect-error'>
           Could not load Plaid Link. Check network access to cdn.plaid.com and try again.
         </p>
       )}
@@ -61,271 +61,275 @@ function PlaidLinkControls({
 
 export function PlaidConnect({ integration, onUpdated }: Props) {
   const { pushToast } = useToast()
-  const [linkToken, setLinkToken] = useState<string | null>(null)
+  const [flow, setFlow] = useState<LinkFlow | null>(null)
   const [busy, setBusy] = useState(false)
-  const [extractBusy, setExtractBusy] = useState(false)
-  const [confirmOpen, setConfirmOpen] = useState(false)
-  const exchangeSucceededRef = useRef(false)
+  const [extractingId, setExtractingId] = useState<string | null>(null)
+  const [confirmCard, setConfirmCard] = useState<PlaidCard | null>(null)
+  const succeededRef = useRef(false)
   const clearedStuckRef = useRef(false)
 
-  const isConnected = integration.status === 'connected'
-  const needsReauth = integration.status === 'reauth_required'
-  const isConnecting = integration.status === 'connecting'
-  const awaitingLink = Boolean(linkToken)
-  const canDisconnect = isConnected || needsReauth
+  const cards = integration.cards ?? []
+  const isConnecting = integration.status === 'connecting' && cards.length === 0
 
-  const clearLocalLink = useCallback(() => {
-    setLinkToken(null)
+  const cancelFlow = useCallback(async () => {
+    setFlow(null)
     setBusy(false)
-  }, [])
-
-  const resetToNotConnected = useCallback(async () => {
-    clearLocalLink()
     try {
       const { integration: next } = await plaidCancel()
-      onUpdated(next)
-      return
-    } catch (err) {
-      if (!(isAxiosError(err) && err.response?.status === 404)) {
-        return
-      }
-    }
-    try {
-      const { integration: next } = await plaidDisconnect()
       onUpdated(next)
     } catch {
       // Best-effort.
     }
-  }, [clearLocalLink, onUpdated])
+  }, [onUpdated])
 
   // Clear abandoned connecting on load (no active token in this session).
   useEffect(() => {
     if (clearedStuckRef.current) return
-    if (isConnected || needsReauth) return
-    if (integration.status !== 'connecting') return
-    if (linkToken || busy) return
+    if (!isConnecting || flow || busy) return
 
     clearedStuckRef.current = true
-    void resetToNotConnected()
-  }, [
-    busy,
-    integration.status,
-    isConnected,
-    linkToken,
-    needsReauth,
-    resetToNotConnected,
-  ])
+    void (async () => {
+      try {
+        const { integration: next } = await plaidCancel()
+        onUpdated(next)
+      } catch {
+        // Best-effort.
+      }
+    })()
+  }, [busy, flow, isConnecting, onUpdated])
+
+  const repairId = flow?.cardId ?? null
 
   const onSuccess = useCallback<PlaidLinkOnSuccess>(
-    (publicToken) => {
+    publicToken => {
       void (async () => {
-        exchangeSucceededRef.current = true
+        succeededRef.current = true
         setBusy(true)
         try {
-          if (!publicToken) {
-            pushToast({
-              kind: 'error',
-              message: 'Plaid did not return a public token.',
-            })
-            exchangeSucceededRef.current = false
-            await resetToNotConnected()
-            return
+          if (repairId) {
+            // Update mode keeps the existing token; only the health needs refreshing.
+            const { integration: next } = await plaidStatus()
+            onUpdated(next)
+            const card = next.cards?.find(c => c.card_id === repairId)
+            pushToast(
+              card?.status === 'connected' ?
+                { kind: 'success', message: 'Plaid reconnected.' }
+              : { kind: 'error', message: 'Plaid still reports a problem with this card.' },
+            )
+          } else {
+            if (!publicToken) {
+              pushToast({ kind: 'error', message: 'Plaid did not return a public token.' })
+              await cancelFlow()
+              return
+            }
+            const { integration: next } = await plaidExchange(publicToken)
+            onUpdated(next)
+            pushToast({ kind: 'success', message: 'Plaid connected.' })
           }
-          const { integration: next } = await plaidExchange(publicToken)
-          onUpdated(next)
-          clearLocalLink()
-          pushToast({ kind: 'success', message: 'Plaid connected.' })
+          setFlow(null)
         } catch (err) {
-          exchangeSucceededRef.current = false
-          pushToast({
-            kind: 'error',
-            message: userFacingApiError(err, 'Could not finish Plaid connection.'),
-          })
-          await resetToNotConnected()
+          pushToast({ kind: 'error', message: userFacingApiError(err, 'Could not finish Plaid connection.') })
+          await cancelFlow()
         } finally {
           setBusy(false)
         }
       })()
     },
-    [clearLocalLink, onUpdated, pushToast, resetToNotConnected],
+    [cancelFlow, onUpdated, pushToast, repairId],
   )
 
   const onLinkExit = useCallback(() => {
-    if (exchangeSucceededRef.current) {
-      exchangeSucceededRef.current = false
-      clearLocalLink()
-      return
-    }
-    void resetToNotConnected()
-  }, [clearLocalLink, resetToNotConnected])
+    if (succeededRef.current) return
+    void cancelFlow()
+  }, [cancelFlow])
 
-  const beginLink = async (mode: 'connect' | 'reconnect') => {
+  const beginLink = async (cardId: string | null) => {
     setBusy(true)
-    exchangeSucceededRef.current = false
+    succeededRef.current = false
     clearedStuckRef.current = true
-    setLinkToken(null)
+    setFlow(null)
     try {
-      if (mode === 'reconnect' && (isConnected || needsReauth)) {
-        const { integration: cleared } = await plaidDisconnect()
-        onUpdated(cleared)
-      }
-      const { link_token, integration: next } = await plaidConnect()
+      const { link_token, integration: next } = await plaidConnect(cardId ?? undefined)
       onUpdated(next)
-      setLinkToken(link_token)
+      setFlow({ token: link_token, cardId })
       setBusy(false)
     } catch (err) {
       pushToast({
         kind: 'error',
-        message: userFacingApiError(
-          err,
-          mode === 'reconnect' ? 'Could not reconnect Plaid.' : 'Could not start Plaid Link.',
-        ),
+        message: userFacingApiError(err, cardId ? 'Could not reconnect Plaid.' : 'Could not start Plaid Link.'),
       })
-      setBusy(false)
-      await resetToNotConnected()
+      await cancelFlow()
     }
   }
 
   const onDisconnectConfirmed = async () => {
+    if (!confirmCard) return
     setBusy(true)
-    clearLocalLink()
     try {
-      const { integration: next } = await plaidDisconnect()
+      const { integration: next } = await plaidDisconnect(confirmCard.card_id)
       onUpdated(next)
-      setConfirmOpen(false)
+      setConfirmCard(null)
       pushToast({ kind: 'success', message: 'Plaid disconnected.' })
     } catch (err) {
-      pushToast({
-        kind: 'error',
-        message: userFacingApiError(err, 'Could not disconnect Plaid.'),
-      })
+      pushToast({ kind: 'error', message: userFacingApiError(err, 'Could not disconnect Plaid.') })
     } finally {
       setBusy(false)
     }
   }
 
-  const onCancel = () => {
-    void resetToNotConnected()
-  }
-
-  const onExtract = async () => {
-    if (!isConnected || extractBusy) return
-    setExtractBusy(true)
+  const onExtract = async (cardId: string) => {
+    setExtractingId(cardId)
     try {
-      const { filename, export: payload } = await plaidExport({ window_days: 90 })
-      const txCount =
-        payload &&
-        typeof payload === 'object' &&
-        Array.isArray((payload as { transactions?: unknown }).transactions)
-          ? (payload as { transactions: unknown[] }).transactions.length
-          : undefined
+      const { filename, export: payload } = await plaidExport({ card_id: cardId, window_days: 90 })
       const detail =
-        typeof txCount === 'number'
-          ? `${filename} (${txCount} transactions)`
-          : filename
-      pushToast({
-        kind: 'success',
-        message: `Plaid extract ready: ${detail}`,
-      })
+        payload && typeof payload === 'object' && Array.isArray((payload as { transactions?: unknown }).transactions) ?
+          `${filename} (${(payload as { transactions: unknown[] }).transactions.length} transactions)`
+        : filename
+      pushToast({ kind: 'success', message: `Plaid extract ready: ${detail}` })
     } catch (err) {
-      pushToast({
-        kind: 'error',
-        message: userFacingApiError(err, 'Could not extract Plaid data.'),
-      })
+      pushToast({ kind: 'error', message: userFacingApiError(err, 'Could not extract Plaid data.') })
     } finally {
-      setExtractBusy(false)
+      setExtractingId(null)
     }
   }
 
-  const actionsLocked = busy || extractBusy
+  const onCopy = async (cardId: string) => {
+    try {
+      await navigator.clipboard.writeText(cardId)
+      pushToast({ kind: 'success', message: 'Card ID copied.' })
+    } catch {
+      pushToast({ kind: 'error', message: 'Could not copy the card ID. Select it to copy it manually.' })
+    }
+  }
+
+  const actionsLocked = busy || extractingId !== null || flow !== null
+
+  const flowControls = flow && (
+    <div className='integration-card-actions'>
+      <PlaidLinkControls
+        key={flow.token}
+        token={flow.token}
+        onSuccess={onSuccess}
+        onExit={onLinkExit}
+        disabled={busy}
+      />
+      <button type='button' className='btn-secondary' disabled={busy} onClick={() => void cancelFlow()}>
+        Cancel
+      </button>
+    </div>
+  )
 
   return (
-    <div className="plaid-connect">
-      <div className="integration-card-actions">
-        {!awaitingLink && !isConnected && !needsReauth && (
-          <button
-            type="button"
-            className="btn-primary"
-            disabled={actionsLocked}
-            onClick={() => void beginLink('connect')}
-          >
-            {busy ? 'Working…' : isConnecting ? 'Try again' : 'Connect'}
-          </button>
-        )}
-        {!awaitingLink && needsReauth && (
-          <button
-            type="button"
-            className="btn-primary"
-            disabled={actionsLocked}
-            onClick={() => void beginLink('reconnect')}
-          >
-            {busy ? 'Working…' : 'Reconnect'}
-          </button>
-        )}
-        {!awaitingLink && isConnected && (
-          <button
-            type="button"
-            className="btn-secondary"
-            disabled={actionsLocked}
-            onClick={() => void beginLink('reconnect')}
-          >
-            {busy ? 'Working…' : 'Reconnect'}
-          </button>
-        )}
-        {!awaitingLink && canDisconnect && (
-          <button
-            type="button"
-            className="btn-danger"
-            disabled={actionsLocked}
-            onClick={() => setConfirmOpen(true)}
-          >
-            Disconnect
-          </button>
-        )}
-
-        {linkToken && (
-          <PlaidLinkControls
-            key={linkToken}
-            token={linkToken}
-            onSuccess={onSuccess}
-            onExit={onLinkExit}
-            disabled={actionsLocked}
-          />
-        )}
-
-        {(awaitingLink || (isConnecting && !isConnected && !needsReauth)) && (
-          <button
-            type="button"
-            className="btn-secondary"
-            disabled={actionsLocked}
-            onClick={onCancel}
-          >
-            Cancel
-          </button>
-        )}
-      </div>
-
-      {!awaitingLink && isConnected && (
-        <div className="integration-card-actions integration-card-actions-extract">
-          <button
-            type="button"
-            className="btn-primary"
-            disabled={!isConnected || extractBusy || busy}
-            onClick={() => void onExtract()}
-          >
-            {extractBusy ? 'Extracting…' : 'Extract'}
-          </button>
-        </div>
+    <div className='plaid-connect'>
+      {cards.length > 0 && (
+        <ul className='plaid-card-list'>
+          {cards.map(card => {
+            const healthy = card.status === 'connected'
+            const name = cardName(card)
+            return (
+              <li key={card.card_id} className='plaid-card' aria-label={name}>
+                <div className='plaid-card-header'>
+                  <strong>{name}</strong>
+                  <span className={`status-badge status-${card.status}`}>
+                    {CARD_STATUS_LABELS[card.status] || card.status}
+                  </span>
+                </div>
+                {card.account_summary && (
+                  <p className='plaid-card-accounts' title={card.account_summary}>
+                    {shortSummary(card.account_summary)}
+                  </p>
+                )}
+                {card.connected_at && (
+                  <p className='integration-muted'>Connected {new Date(card.connected_at).toLocaleString()}</p>
+                )}
+                <div className='plaid-card-id'>
+                  <span>Card ID</span>
+                  <code title={card.card_id}>{card.card_id}</code>
+                  <button
+                    type='button'
+                    className='plaid-card-copy'
+                    aria-label={`Copy card ID for ${name}`}
+                    onClick={() => void onCopy(card.card_id)}
+                  >
+                    Copy
+                  </button>
+                </div>
+                {!healthy && (
+                  <p className='integration-health-warn' role='status'>
+                    Connection health check failed. Reconnect to restore access, or disconnect to remove stored
+                    credentials.
+                  </p>
+                )}
+                {repairId === card.card_id ?
+                  flowControls
+                : <div className='integration-card-actions'>
+                    {healthy && (
+                      <button
+                        type='button'
+                        className='btn-primary'
+                        disabled={actionsLocked}
+                        onClick={() => void onExtract(card.card_id)}
+                      >
+                        {extractingId === card.card_id ? 'Extracting…' : 'Extract'}
+                      </button>
+                    )}
+                    <button
+                      type='button'
+                      className={healthy ? 'btn-secondary' : 'btn-primary'}
+                      disabled={actionsLocked}
+                      onClick={() => void beginLink(card.card_id)}
+                    >
+                      Reconnect
+                    </button>
+                    <button
+                      type='button'
+                      className='btn-danger'
+                      disabled={actionsLocked}
+                      onClick={() => setConfirmCard(card)}
+                    >
+                      Disconnect
+                    </button>
+                  </div>
+                }
+              </li>
+            )
+          })}
+        </ul>
       )}
 
+      {flow && !repairId ?
+        flowControls
+      : <div className='integration-card-actions'>
+          <button
+            type='button'
+            className={cards.length > 0 ? 'btn-secondary' : 'btn-primary'}
+            disabled={actionsLocked}
+            onClick={() => void beginLink(null)}
+          >
+            {busy ?
+              'Working…'
+            : cards.length > 0 ?
+              'Add another card'
+            : isConnecting ?
+              'Try again'
+            : 'Connect'}
+          </button>
+          {isConnecting && (
+            <button type='button' className='btn-secondary' disabled={actionsLocked} onClick={() => void cancelFlow()}>
+              Cancel
+            </button>
+          )}
+        </div>
+      }
+
       <ConfirmDialog
-        open={confirmOpen}
-        title="Disconnect Plaid?"
-        message="This removes the stored bank link for your organization. You can connect again later."
-        confirmLabel="Disconnect"
-        busy={actionsLocked}
+        open={confirmCard !== null}
+        title={confirmCard ? `Disconnect ${cardName(confirmCard)}?` : 'Disconnect Plaid?'}
+        message='This removes this stored bank link. Your other cards stay connected. You can add it again later.'
+        confirmLabel='Disconnect'
+        busy={busy}
         onCancel={() => {
-          if (!actionsLocked) setConfirmOpen(false)
+          if (!busy) setConfirmCard(null)
         }}
         onConfirm={() => void onDisconnectConfirmed()}
       />

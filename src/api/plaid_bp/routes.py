@@ -36,8 +36,10 @@ def connect():
     """Create a Plaid Link token; set integration status to connecting."""
     body = require_object(request.get_json(silent=True))
     try:
-        reject_unknown_fields(body, ())
-        payload = create_link_token(user_id=session['user_id'], organization_id=session['organization_id'])
+        reject_unknown_fields(body, ('card_id',))
+        payload = create_link_token(
+            user_id=session['user_id'], organization_id=session['organization_id'], card_id=body.get('card_id')
+        )
     except ValidationError as exc:
         return _error_response(exc)
     except PlaidServiceError as exc:
@@ -76,8 +78,10 @@ def disconnect_route():
     """Revoke Item at Plaid and delete local encrypted credentials."""
     body = require_object(request.get_json(silent=True))
     try:
-        reject_unknown_fields(body, ())
-        payload = disconnect(user_id=session['user_id'], organization_id=session['organization_id'])
+        reject_unknown_fields(body, ('card_id',))
+        payload = disconnect(
+            user_id=session['user_id'], organization_id=session['organization_id'], card_id=body.get('card_id')
+        )
     except ValidationError as exc:
         return _error_response(exc)
     except PlaidServiceError as exc:
@@ -120,7 +124,7 @@ def export_route():
     """Pull transactions via legacy fetch_and_store; never returns tokens."""
     try:
         body = require_object(request.get_json(silent=True))
-        reject_unknown_fields(body, ('start_date', 'end_date', 'window_days', 'account_filter'))
+        reject_unknown_fields(body, ('start_date', 'end_date', 'window_days', 'account_filter', 'card_id'))
         payload = run_export(
             user_id=session['user_id'],
             organization_id=session['organization_id'],
@@ -128,6 +132,7 @@ def export_route():
             end_date=body.get('end_date'),
             window_days=body.get('window_days'),
             account_filter=body.get('account_filter'),
+            card_id=body.get('card_id'),
         )
     except ValidationError as exc:
         return _error_response(exc)
