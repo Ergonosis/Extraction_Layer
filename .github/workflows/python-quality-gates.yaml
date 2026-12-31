@@ -29,8 +29,8 @@ jobs:
       - name: Install locked development environment
         run: uv sync --frozen --all-extras --group dev
 
-      - name: Ruff
-        run: uv run --no-sync ruff check --quiet src scripts tests
-
       - name: pytest
         run: uv run --no-sync python -m pytest
+
+      - name: Ruff
+        run: uv run --no-sync ruff check --quiet src scripts tests
