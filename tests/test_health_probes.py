@@ -14,7 +14,7 @@ from src.env import env_config
 
 @pytest.fixture
 def probe_client(monkeypatch):
-    monkeypatch.setitem(env_config, 'FLASK_ENV', 'development')
+    monkeypatch.setitem(env_config, 'APP_ENV', 'dev')
     monkeypatch.setitem(env_config, 'ENABLE_DEV_LOGIN', False)
     monkeypatch.setitem(env_config, 'SESSION_BACKEND', 'sqlalchemy')
 

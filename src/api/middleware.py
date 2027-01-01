@@ -52,7 +52,7 @@ def register_security_middleware(app: Flask) -> None:
         response.headers['X-Frame-Options'] = 'DENY'
         response.headers['Referrer-Policy'] = 'strict-origin-when-cross-origin'
 
-        mode = resolve_csp_mode(app.config.get('CSP_MODE'), flask_env=env_config['FLASK_ENV'])
+        mode = resolve_csp_mode(app.config.get('CSP_MODE'), app_env=env_config['APP_ENV'])
         policy = (app.config.get('CSP_POLICY') or '').strip() or DEFAULT_CSP
         if mode == 'enforce':
             response.headers['Content-Security-Policy'] = policy

@@ -7,7 +7,7 @@ from sqlalchemy.engine import make_url
 from src.api.app import create_app
 from src.api.extensions import db
 from src.api.models import CrmSettings, Organization, User
-from src.env import env_config
+from src.env import is_dev
 
 
 def main() -> None:
@@ -15,7 +15,7 @@ def main() -> None:
     parser.add_argument('--organization-id', type=int, required=True)
     parser.add_argument('--org-admin-email', help='Email of an existing user in the organization to make an admin.')
     args = parser.parse_args()
-    if env_config['FLASK_ENV'] != 'development':
+    if not is_dev():
         raise SystemExit('This seed script only runs in development.')
 
     app = create_app()

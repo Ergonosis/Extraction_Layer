@@ -6,7 +6,7 @@ import logging
 from collections import deque
 
 from src.email_transport import send_smtp_email, smtp_configured
-from src.env import env_bool, env_config
+from src.env import env_bool, is_dev
 
 logger = logging.getLogger(__name__)
 
@@ -18,7 +18,7 @@ def invitation_email_enabled() -> bool:
 
 
 def capture_mode() -> bool:
-    return not invitation_email_enabled() and env_config['FLASK_ENV'] == 'development'
+    return not invitation_email_enabled() and is_dev()
 
 
 def captured_invitations() -> list[dict[str, str]]:

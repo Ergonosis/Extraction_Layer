@@ -22,12 +22,12 @@ DEFAULT_CSP = (
 )
 
 
-def resolve_csp_mode(raw: str | None, *, flask_env: str) -> str:
+def resolve_csp_mode(raw: str | None, *, app_env: str) -> str:
     """Return off | report-only | enforce."""
     value = (raw or '').strip().lower()
     if value in {'off', 'report-only', 'enforce'}:
         return value
-    env = (flask_env or '').strip().lower()
-    if env == 'production':
+    env = (app_env or '').strip().lower()
+    if env in {'staging', 'prod'}:
         return 'enforce'
     return 'report-only'

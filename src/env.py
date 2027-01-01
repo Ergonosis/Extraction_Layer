@@ -71,22 +71,8 @@ def _resolve_app_env() -> Literal['dev', 'staging', 'prod']:
 
 
 @cache
-def _resolve_flask_env() -> Literal['production', 'development']:
-    flask_env = (os.getenv('FLASK_ENV') or '').strip().lower()
-    ALLOWED_FLASK_ENV_VALUES = {'production', 'development'}
-    if flask_env not in ALLOWED_FLASK_ENV_VALUES:
-        raise ValueError(
-            'Expect env var FLASK_ENV to be '
-            + (' or ').join([f'[{x}]' for x in ALLOWED_FLASK_ENV_VALUES])
-            + f' but {f"got {flask_env}" if flask_env else "not set"}'
-        )
-    return cast(Any, flask_env)
-
-
-@cache
 def load_env():
     root = Path(__file__).resolve().parent.parent
-    _flask_env = _resolve_flask_env()
     app_env = _resolve_app_env()
     # Existing system values win; first file to define a value wins thereafter.
     for filename in ('.env.secret', f'.env.{app_env}', '.env'):
@@ -105,14 +91,21 @@ class EnvConfig(TypedDict):
     ERG_UNIFICATION_JOB_NAME: str
     ERG_AUDITING_JOB_NAME: str
     GCS_BUCKET_NAME: str
-    FLASK_ENV: Literal['production', 'development']
     APP_ENV: Literal['dev', 'staging', 'prod']
     SESSION_BACKEND: str
 
 
 env_config = cast(EnvConfig, dict(os.environ))
-env_config['FLASK_ENV'] = _resolve_flask_env()
 env_config['APP_ENV'] = _resolve_app_env()
+
+
+def is_dev():
+    return env_config['APP_ENV'] == 'dev'
+
+
+def is_prod():
+    return env_config['APP_ENV'] == 'prod'
+
 
 for key in EnvConfig.__required_keys__:
     assert env_config[key], f'Expect env var [{key}] to be set'
@@ -126,5 +119,5 @@ for key in ['MIGRATION_ADVISORY_LOCK_ID']:
 for key in ['SESSION_BACKEND']:
     env_config[key] = cast(str, env_config[key]).strip().lower()
 
-if env_config['ENABLE_DEV_LOGIN'] and env_config['FLASK_ENV'] == 'production':
-    raise ValueError('ENABLE_DEV_LOGIN=true is forbidden in production')
+if env_config['ENABLE_DEV_LOGIN'] and not is_dev():
+    raise ValueError('ENABLE_DEV_LOGIN=true is forbidden when APP_ENV is not [dev]')

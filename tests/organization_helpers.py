@@ -23,7 +23,7 @@ TENANT_C = '00000000-0000-0000-0000-0000000000c1'
 
 @contextmanager
 def portal_app(monkeypatch):
-    monkeypatch.setitem(env_config, 'FLASK_ENV', 'development')
+    monkeypatch.setitem(env_config, 'APP_ENV', 'dev')
     monkeypatch.setitem(env_config, 'SESSION_BACKEND', 'sqlalchemy')
     monkeypatch.setattr('src.api.app.init_limiter', lambda app: None)
     monkeypatch.setattr('src.api.rate_limit.limiter.enabled', False)

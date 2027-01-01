@@ -37,9 +37,9 @@ def main() -> int:
     from src.api.csp import DEFAULT_CSP, resolve_csp_mode
 
     step('CSP mode defaults')
-    if resolve_csp_mode('', flask_env='production') != 'enforce':
+    if resolve_csp_mode('', app_env='prod') != 'enforce':
         fail('production default CSP mode should be enforce')
-    if resolve_csp_mode('', flask_env='development') != 'report-only':
+    if resolve_csp_mode('', app_env='dev') != 'report-only':
         fail('development default CSP mode should be report-only')
     if 'plaid.com' not in DEFAULT_CSP or 'microsoftonline.com' not in DEFAULT_CSP:
         fail('default CSP should allow Plaid and Microsoft hosts')

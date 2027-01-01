@@ -33,8 +33,8 @@ and staging deploy configs; `.env.prod` holds cloud
 production settings and prod deploy configs. Keep local credentials in the gitignored `.env.secret`.
 Configuration precedence is process environment, `.env.secret`, `.env.<APP_ENV>`, then `.env`;
 missing files are skipped and existing values are never overwritten. Python requires
-`FLASK_ENV=production|development` and `APP_ENV=dev|staging|prod` (selecting `.env.<APP_ENV>`).
-The API image sets `FLASK_ENV=production` and bundles `.env`, `.env.staging`, and `.env.prod`
+`APP_ENV=dev|staging|prod` (selecting `.env.<APP_ENV>`).
+The API image bundles `.env`, `.env.staging`, and `.env.prod`
 (excluding `.env.dev`). Vite reads only the shared `.env`. GHA reads `.env` and `.env.<app_env>`. `GCP_PROJECT_ID` lives
 in the shared `.env`. Production secrets are injected into environment variables
 by the `secretKeyRef` bindings in `infra/portal/cloudrun.yaml`; application code
@@ -50,8 +50,8 @@ organization invitation emails, which use the same SMTP settings.
 Set the non-secret SMTP values and `INVITATION_EMAIL_ENABLED` in `.env` (override in `.env.staging`
 or `.env.prod` when needed). Set valid credentials in Secret Manager before enabling either feature.
 
-For local commands below, set `export FLASK_ENV=development APP_ENV=dev` in your shell first.
-Pytest sets `FLASK_ENV=development` itself before importing the application.
+For local commands below, set `export APP_ENV=dev` in your shell first.
+Pytest sets `APP_ENV=dev` itself before importing the application.
 
 ---
 

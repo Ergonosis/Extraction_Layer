@@ -21,7 +21,7 @@ from src.env import EnvConfig, env_config
 
 
 def test_app_factory_registers_shared_sessions_without_connecting_or_creating_tables(monkeypatch):
-    monkeypatch.setitem(env_config, 'FLASK_ENV', 'development')
+    monkeypatch.setitem(env_config, 'APP_ENV', 'dev')
     monkeypatch.setitem(env_config, 'ENABLE_DEV_LOGIN', False)
     monkeypatch.setitem(env_config, 'SESSION_BACKEND', 'sqlalchemy')
     monkeypatch.setattr(Engine, 'connect', MagicMock(side_effect=AssertionError('No DB access allowed')))
@@ -175,7 +175,7 @@ def test_sqlalchemy_session_deletion_rolls_back_and_propagates_failure(monkeypat
 
 
 def test_production_accepts_valid_injected_secrets(monkeypatch):
-    monkeypatch.setitem(env_config, 'FLASK_ENV', 'production')
+    monkeypatch.setitem(env_config, 'APP_ENV', 'prod')
     app = Flask(__name__)
     app.config.update(
         SECRET_KEY='injected-secret', EXTRACTION_PORTAL_FERNET_KEY='injected-fernet-key', SESSION_COOKIE_SECURE=True
@@ -187,7 +187,7 @@ def test_production_accepts_valid_injected_secrets(monkeypatch):
     'overrides', [{'SECRET_KEY': None}, {'EXTRACTION_PORTAL_FERNET_KEY': None}, {'SESSION_COOKIE_SECURE': False}]
 )
 def test_production_rejects_missing_or_weak_injected_secrets(overrides, monkeypatch):
-    monkeypatch.setitem(env_config, 'FLASK_ENV', 'production')
+    monkeypatch.setitem(env_config, 'APP_ENV', 'prod')
     app = Flask(__name__)
     app.config.update(
         SECRET_KEY='injected-secret', EXTRACTION_PORTAL_FERNET_KEY='injected-fernet-key', SESSION_COOKIE_SECURE=True
@@ -198,16 +198,44 @@ def test_production_rejects_missing_or_weak_injected_secrets(overrides, monkeypa
 
 
 @pytest.mark.parametrize(
-    'flask_env,enabled,allowed',
-    [('production', True, False), ('development', False, False), ('development', True, True)],
+    'app_env,enabled,allowed',
+    [('prod', True, False), ('staging', True, False), ('dev', False, False), ('dev', True, True)],
 )
-def test_dev_login_uses_environment_configuration(flask_env, enabled, allowed, monkeypatch):
-    monkeypatch.setitem(env_config, 'FLASK_ENV', flask_env)
+def test_dev_login_uses_environment_configuration(app_env, enabled, allowed, monkeypatch):
+    monkeypatch.setitem(env_config, 'APP_ENV', app_env)
     monkeypatch.setitem(env_config, 'ENABLE_DEV_LOGIN', enabled)
     assert is_dev_login_allowed() is allowed
     app = Flask(__name__)
-    if flask_env == 'production' and enabled:
+    if app_env in {'staging', 'prod'} and enabled:
         with pytest.raises(RuntimeError, match='ENABLE_DEV_LOGIN cannot be enabled'):
             _assert_dev_login_safe(app)
     else:
         _assert_dev_login_safe(app)
+
+
+@pytest.mark.parametrize('app_env,should_raise', [('dev', False), ('staging', True), ('prod', True)])
+def test_debug_guard_by_app_env(app_env, should_raise, monkeypatch):
+    from src.api.app import _assert_debug_and_testing_safe
+
+    monkeypatch.setitem(env_config, 'APP_ENV', app_env)
+    app = Flask(__name__)
+    app.config['DEBUG'] = True
+    if should_raise:
+        with pytest.raises(RuntimeError, match='DEBUG cannot be enabled'):
+            _assert_debug_and_testing_safe(app)
+    else:
+        _assert_debug_and_testing_safe(app)
+
+
+@pytest.mark.parametrize('app_env,should_raise', [('dev', False), ('staging', False), ('prod', True)])
+def test_testing_guard_by_app_env(app_env, should_raise, monkeypatch):
+    from src.api.app import _assert_debug_and_testing_safe
+
+    monkeypatch.setitem(env_config, 'APP_ENV', app_env)
+    app = Flask(__name__)
+    app.config['TESTING'] = True
+    if should_raise:
+        with pytest.raises(RuntimeError, match='TESTING cannot be enabled'):
+            _assert_debug_and_testing_safe(app)
+    else:
+        _assert_debug_and_testing_safe(app)

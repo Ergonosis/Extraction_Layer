@@ -87,7 +87,7 @@ def test_resend_revoke_and_expiration(portal):
 
 def test_production_email_failure_is_reported_without_logging_links(portal, monkeypatch, caplog):
     caplog.set_level(logging.INFO)
-    monkeypatch.setitem(env_config, 'FLASK_ENV', 'production')
+    monkeypatch.setitem(env_config, 'APP_ENV', 'prod')
     admin = portal.client_for(2)
     failed = invite(admin).get_json()
     assert failed['delivery_status'] == 'failed'

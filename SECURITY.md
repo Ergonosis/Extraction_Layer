@@ -1,7 +1,7 @@
 # Portal security notes
 
-Local Python commands require `FLASK_ENV=development`; set `export FLASK_ENV=development`
-in your shell first. Pytest sets it itself. The production image sets `FLASK_ENV=production`.
+Local Python commands require `APP_ENV=dev`; set `export APP_ENV=dev`
+in your shell first. Pytest sets it itself. Cloud Run sets `APP_ENV=staging|prod`.
 
 ## Applying the schema (local)
 
@@ -96,18 +96,18 @@ App-layer cookies/CSRF/rate limits/Fernet are covered by #20 / #28. This section
 | Cloud Run   | Built-in Cloud SQL socket; private networking is needed only for private SQL or optional Redis                                                              |
 | Secrets     | Cloud Run `secretKeyRef` injection, runtime SA with `roles/secretmanager.secretAccessor`, `roles/cloudsql.client`, and a narrow role for Plaid card secrets |
 
-TLS terminates at Cloud Run / HTTPS load balancer. `FLASK_ENV=production` automatically enables Secure cookies, which the production boot guard checks (see `src/api/app.py`). Never set `ENABLE_DEV_LOGIN` in production.
+TLS terminates at Cloud Run / HTTPS load balancer. `APP_ENV=staging|prod` automatically enables Secure cookies, which the production boot guard checks (see `src/api/app.py`). Never set `ENABLE_DEV_LOGIN` in production.
 
 ### Content-Security-Policy (SPA)
 
 Firebase Hosting serves the SPA and sets its CSP and security headers. Flask also sets API security headers in `src/api/middleware.py`; private API responses always use `Cache-Control: no-store`.
 
-| `CSP_MODE`    | Behavior                                                  |
-| ------------- | --------------------------------------------------------- |
-| _(empty)_     | `enforce` when `FLASK_ENV=production`, else `report-only` |
-| `report-only` | `Content-Security-Policy-Report-Only` (safe to test)      |
-| `enforce`     | `Content-Security-Policy`                                 |
-| `off`         | No CSP header                                             |
+| `CSP_MODE`    | Behavior                                             |
+| ------------- | ---------------------------------------------------- |
+| _(empty)_     | `enforce` when `APP_ENV=staging                      | prod`, else `report-only` |
+| `report-only` | `Content-Security-Policy-Report-Only` (safe to test) |
+| `enforce`     | `Content-Security-Policy`                            |
+| `off`         | No CSP header                                        |
 
 Default policy (`src/api/csp.py`) allows `'self'` plus Plaid Link and Microsoft login/Graph hosts. Override with `CSP_POLICY` only if you know you need a different allowlist. After changing CSP, re-test Connect flows for Plaid and Entra.
 
@@ -148,7 +148,7 @@ Mutating requests (`POST` / `PUT` / `DELETE` / `PATCH`) must send header `X-CSRF
 
 - `HttpOnly`, `SameSite=Lax`
 - Cookie name: `__session`
-- `Secure` is on exactly when `FLASK_ENV=production`
+- `Secure` is on exactly when `APP_ENV=staging|prod`
 - Lifetime: 8 hours
 
 ## Loading secrets from GCP
@@ -276,13 +276,13 @@ One development escape lets you use the portal without Microsoft SSO:
 In repo-root `.env.dev` (local only):
 
 ```env
-FLASK_ENV=development
+APP_ENV=dev
 ENABLE_DEV_LOGIN=true
 ```
 
 Then the login page shows **Continue as local dev user**, which calls `POST /api/auth/dev-login` and creates a session as `dev@localhost`.
 
-- App **refuses to start** if `ENABLE_DEV_LOGIN=true` and `FLASK_ENV=production`.
+- App **refuses to start** if `ENABLE_DEV_LOGIN=true` and `APP_ENV=staging|prod`.
 - Startup prints a loud stderr warning when enabled.
 - `GET /api/health` and `GET /api/auth/dev-status` report `dev_login_enabled`.
 - Orange **DEV AUTH BYPASS** banner appears in the UI while enabled.
@@ -299,13 +299,13 @@ Verified locally with `uv run python -m tests.integration.verify_portal_security
 
 ### Cookies / sessions
 
-| Check                                             | Status                                                                  |
-| ------------------------------------------------- | ----------------------------------------------------------------------- |
-| `HttpOnly`, `SameSite=Lax`                        | Verified (config)                                                       |
-| `Secure` in production                            | Enforced by production boot guard + default when `FLASK_ENV=production` |
-| 8h session lifetime → `/auth/me` 401 when expired | Lifetime configured 8h; logout / missing session returns 401            |
-| Session ID changes after `/auth/callback`         | `regenerate_session()` on SSO + dev-login                               |
-| Logout destroys server-side session               | `destroy_session()` deletes the PostgreSQL/Redis record + rotates sid   |
+| Check                                             | Status                                                                |
+| ------------------------------------------------- | --------------------------------------------------------------------- |
+| `HttpOnly`, `SameSite=Lax`                        | Verified (config)                                                     |
+| `Secure` in production                            | Enforced by production boot guard + default when `APP_ENV=staging     | prod` |
+| 8h session lifetime → `/auth/me` 401 when expired | Lifetime configured 8h; logout / missing session returns 401          |
+| Session ID changes after `/auth/callback`         | `regenerate_session()` on SSO + dev-login                             |
+| Logout destroys server-side session               | `destroy_session()` deletes the PostgreSQL/Redis record + rotates sid |
 
 ### CSRF
 

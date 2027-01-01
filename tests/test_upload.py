@@ -51,7 +51,7 @@ def test_validate_csv_rejects_invalid_content(content: bytes, error_code: upload
 def upload_client(monkeypatch: pytest.MonkeyPatch) -> UploadClient:
     from google.cloud import storage as gcs_storage
 
-    monkeypatch.setitem(env_config, 'FLASK_ENV', 'development')
+    monkeypatch.setitem(env_config, 'APP_ENV', 'dev')
     monkeypatch.setitem(env_config, 'ENABLE_DEV_LOGIN', False)
     monkeypatch.setitem(env_config, 'SESSION_BACKEND', 'sqlalchemy')
 
