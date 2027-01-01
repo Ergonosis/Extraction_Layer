@@ -197,7 +197,7 @@ def dev_status():
 def dev_login():
     """Create a real session as the fixed local-dev user (no Microsoft).
 
-    Requires ENABLE_DEV_LOGIN=true and FLASK_ENV != production.
+    Requires ENABLE_DEV_LOGIN=true and APP_ENV=dev.
     CSRF applies like other POSTs. NEVER enable in production.
     """
     if not is_dev_login_allowed():

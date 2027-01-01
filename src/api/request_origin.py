@@ -13,7 +13,6 @@ import msgspec
 from flask import current_app, has_app_context, has_request_context, request
 
 from src.api.config import Config
-from src.env import env_config
 from src.log_events import LogEvent
 from src.logger import logger
 
@@ -192,7 +191,9 @@ _google_networks_expires_at: float = 0.0
 
 
 def get_google_networks():
-    if env_config['FLASK_ENV'] != 'production':
+    from src.env import is_dev
+
+    if is_dev():
         return None
 
     global _google_networks_cache, _google_networks_expires_at

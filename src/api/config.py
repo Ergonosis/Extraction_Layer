@@ -6,7 +6,7 @@ import os
 from datetime import timedelta
 from typing import ClassVar
 
-from src.env import env_bool, env_config, get_plaid_secret, get_stripe_keys
+from src.env import env_bool, env_config, get_plaid_secret, get_stripe_keys, is_dev
 
 
 def _env_list(value: str | None) -> list[str]:
@@ -17,6 +17,7 @@ class Config:
     """Base configuration for the portal API."""
 
     SECRET_KEY = os.getenv('EXTRACTION_PORTAL_FLASK_SECRET_KEY')
+    DEBUG = env_bool('FLASK_DEBUG', default=False)
     EXTRACTION_PORTAL_DATABASE_URL = os.getenv('EXTRACTION_PORTAL_DATABASE_URL')
 
     # Shared PostgreSQL state by default; Redis is an explicit fallback.
@@ -94,8 +95,8 @@ class Config:
     SESSION_COOKIE_NAME = '__session'
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = 'Lax'
-    # Secure cookies break plain http://localhost; enable in production (or set env).
-    SESSION_COOKIE_SECURE = env_bool('SESSION_COOKIE_SECURE', default=(env_config['FLASK_ENV'] == 'production'))
+    # Secure cookies break plain http://localhost; enable in cloud (or set env).
+    SESSION_COOKIE_SECURE = env_bool('SESSION_COOKIE_SECURE', default=not is_dev())
     PERMANENT_SESSION_LIFETIME = timedelta(hours=8)
     SESSION_REFRESH_EACH_REQUEST = True
 

@@ -69,7 +69,7 @@ If the branch already exists, reuse it. Still verify tracking before edits.
 - Implement exactly what the plan specifies; match existing code style (`ruff.toml`: line length 120, single quotes).
 - Python API / jobs / tests live under `src/`, `scripts/`, `tests/`, `migrations/`. Use `uv`, not pip.
 - Portal SPA lives under `portal/`. Use **bun**, not npm (`portal/package.json` enforces bun).
-- Local Python commands need `FLASK_ENV=development`. Pytest sets that itself.
+- Local Python commands need `APP_ENV=dev`. Pytest sets that itself.
 - Do not expand scope beyond the plan.
 - Do not run production Cloud SQL migrations. Do not apply Alembic upgrades against production.
 

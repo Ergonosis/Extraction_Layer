@@ -3,7 +3,6 @@ import os
 import pytest
 from coverage import Coverage
 
-os.environ['FLASK_ENV'] = 'development'
 os.environ.setdefault('APP_ENV', 'dev')
 
 # Fake creds so apps can import without a real .env (JSON persistence tests)

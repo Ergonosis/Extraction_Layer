@@ -95,7 +95,7 @@ def main() -> int:
             self.config = cfg
 
     try:
-        with patch.dict(env_config, {'FLASK_ENV': 'production'}):
+        with patch.dict(env_config, {'APP_ENV': 'prod'}):
             _assert_production_secrets(
                 FakeApp(
                     {

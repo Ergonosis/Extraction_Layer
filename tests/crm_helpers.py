@@ -77,7 +77,7 @@ class FakeProvider(CrmProviderFactory):
 
 @contextmanager
 def crm_app(monkeypatch):
-    monkeypatch.setitem(env_config, 'FLASK_ENV', 'development')
+    monkeypatch.setitem(env_config, 'APP_ENV', 'dev')
     monkeypatch.setitem(env_config, 'SESSION_BACKEND', 'sqlalchemy')
     monkeypatch.setattr('src.api.app.init_limiter', lambda app: None)
 
