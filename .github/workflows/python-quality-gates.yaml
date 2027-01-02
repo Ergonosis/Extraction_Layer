@@ -20,7 +20,7 @@ jobs:
           fetch-depth: 1
 
       - name: Set up uv
-        uses: astral-sh/setup-uv@v10.4.0
+        uses: astral-sh/setup-uv@v10.4.2
 
       # Fails if pyproject.toml changed without a matching committed uv.lock.
       - name: Verify dependency lock
